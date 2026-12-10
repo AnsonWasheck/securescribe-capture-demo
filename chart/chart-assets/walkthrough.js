@@ -45,29 +45,30 @@
     });
   }
   const note = document.querySelector('#update-note');
+  const sampleNote = () => isIntake()
+    ? Intake.fields.map(([,label]) => label + ': ' + Intake.exampleValues[label]).join('\n')
+    : demoNotes[patientId];
   if (note && !manualMode) {
     activate(note, () => {
-      const sample = isIntake()
-        ? Intake.fields.map(([,label]) => label + ': ' + Intake.exampleValues[label]).join('\n')
-        : demoNotes[patientId];
+      const sample = sampleNote();
       if (note.value === sample) return;
-      eventTime.value = '09:00';
+      eventTime.value = isIntake() ? '08:00' : '09:00';
       play(note, sample, updateLiveChecklist);
     });
   }
   const sampleButton = document.querySelector('#type-sample-note');
-  if (sampleButton && manualMode && !editingEntryId && !followUpTo && !currentDraft(state) && !isIntake() && !note.value) {
+  if (sampleButton && manualMode && !editingEntryId && !followUpTo && !currentDraft(state)?.text && !note.value) {
     sampleButton.hidden = false;
     note.addEventListener('input', () => { sampleButton.hidden = true; }, {once: true});
     sampleButton.addEventListener('click', () => {
       if (note.value || sampleButton.hidden) return;
       sampleButton.hidden = true;
-      eventTime.value = '09:00';
+      eventTime.value = isIntake() ? '08:00' : '09:00';
       note.focus();
       // A nurse can take over typing at any time during the optional example.
       const takeOver = () => { running = null; };
       note.addEventListener('beforeinput', takeOver, {once: true});
-      play(note, demoNotes[patientId], () => {
+      play(note, sampleNote(), () => {
         note.removeEventListener('beforeinput', takeOver);
         updateLiveChecklist();
       });
