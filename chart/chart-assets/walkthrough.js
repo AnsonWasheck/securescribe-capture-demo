@@ -86,6 +86,10 @@
     activate(message, ask);
     const toggle = document.querySelector('#quill-toggle');
     toggle.addEventListener('click', ask);
+    message.form.addEventListener('reset', () => {
+      running = null;
+      index = 0;
+    });
     document.querySelector('#quill-form').addEventListener('submit', event => {
       if (running) { event.preventDefault(); event.stopImmediatePropagation(); running(); }
     }, true);

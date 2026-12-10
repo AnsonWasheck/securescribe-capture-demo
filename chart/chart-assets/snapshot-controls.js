@@ -127,6 +127,21 @@
     event.preventDefault();
     send(message.value);
   });
+  byId("quill-form").addEventListener("reset", () => {
+    if (review?.draft) {
+      review = null;
+      dialog.close();
+    }
+    if (!review) {
+      form.reset();
+      byId("snapshot-edit-title").textContent = "Add snapshot item";
+      byId("snapshot-edit-patient").textContent = "";
+      byId("snapshot-form-status").textContent = "";
+    }
+    history.replaceChildren();
+    scroller.scrollTop = 0;
+    setOpen(false);
+  });
   byId("add-snapshot-item").addEventListener("click", event => openAddition(event.currentTarget));
   byId("snapshot-cancel").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {

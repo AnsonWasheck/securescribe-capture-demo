@@ -58,7 +58,7 @@
             </div>
           </div>
           <form id="quill-form">
-            <button type="button" id="quill-toggle" aria-label="Talk to Quill" title="Talk to Quill" aria-controls="quill-panel">
+            <button type="button" id="quill-toggle" aria-label="Talk to Quill" title="Talk to Quill" aria-controls="quill-panel" aria-expanded="false">
               <picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/quill-mark.svg#still"><img id="quill-mark" src="./assets/quill-mark.svg" width="44" height="44" alt=""></picture>
             </button>
             <div class="quill-entry">
@@ -83,7 +83,7 @@
   </dialog>
   <dialog class="dialog snapshot-dialog" id="snapshot-dialog" aria-labelledby="snapshot-edit-title">
     <div class="dialog-header"><div><h2 id="snapshot-edit-title">Add snapshot item</h2><p id="snapshot-edit-patient" class="dialog-patient"></p></div><button type="button" class="button text-button small" id="snapshot-cancel">Cancel</button></div>
-    <form id="snapshot-form"><label class="field-label">Title<input name="title" maxlength="100" required></label><label class="field-label">Context<textarea name="text" maxlength="900" rows="4" required></textarea></label><p id="snapshot-form-status" role="status" class="subtext"></p><button type="submit" class="button primary">Save to snapshot</button></form>
+    <form id="snapshot-form" autocomplete="off"><label class="field-label">Title<input name="title" maxlength="100" required></label><label class="field-label">Context<textarea name="text" maxlength="900" rows="4" required></textarea></label><p id="snapshot-form-status" role="status" class="subtext"></p><button type="submit" class="button primary">Save to snapshot</button></form>
   </dialog>
 <script defer src="./chart-assets/sample-capture.js"></script><script defer src="./chart-assets/engine.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/intake.js"></script><script defer src="./chart-assets/patient-context.js"></script><script defer src="./chart-assets/chart-search.js"></script><script defer src="./chart-assets/worklist.js"></script><script defer src="./chart-assets/snapshot-controls.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
 </html>

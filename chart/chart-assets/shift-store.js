@@ -67,9 +67,14 @@
     const runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     return seedExamples({ runId });
   }
-  const initial = !previous.runId || restoredSession || copiedTab ? freshRecords() : seedExamples(previous);
+  const seeded = !previous.runId || restoredSession || copiedTab ? freshRecords() : seedExamples(previous);
+  // A reload on any demo screen also retires conversations in cached worklists.
+  const initial = navigationType === "reload"
+    ? { ...seeded, chatRevision: (seeded.chatRevision ?? 0) + 1 }
+    : seeded;
   if (initial !== previous && !storeRecords(initial)) memoryFallback = initial;
   const documentRunId = initial.runId;
+  let chatRevision = initial.chatRevision ?? 0;
 
   function patientState(saved) {
     const drafts = (value) => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -230,10 +235,19 @@
     });
   }
   globalThis.addEventListener?.("pageshow", event => {
-    if (event.persisted) consumeTraversal();
-    if (event.persisted && records().runId !== documentRunId) {
+    const chat = document.getElementById("quill-form");
+    if (!event.persisted) {
+      if (navigationType === "reload") chat?.reset();
+      return;
+    }
+    consumeTraversal();
+    const current = records();
+    if (current.runId !== documentRunId) {
       event.stopImmediatePropagation();
       openFirstIntake();
+    } else if ((current.chatRevision ?? 0) !== chatRevision) {
+      chatRevision = current.chatRevision ?? 0;
+      chat?.reset();
     }
   });
 

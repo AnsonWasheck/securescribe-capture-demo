@@ -10,6 +10,8 @@ In capture, choose **Start recording** to begin the scripted conversation. **Ski
 
 Save Maya's completed intake to establish her baseline. The next **Document care** visit compares new observations with that baseline. In a reassessment, hover over a captured finding to see its source or select it to edit the transcript.
 
+Refresh any demo screen to start Quill’s conversation over. Saved patient notes and confirmed snapshot additions stay in the chart. **Reset demo** on the worklist starts the entire demo over.
+
 ## Run locally
 
 Use Node.js 22.12 or newer. From the demo folder, run:
