@@ -1,0 +1,82 @@
+/* The chart keeps its native three-column layout. Its surfaces and accents
+   share the capture workspace's palette in guided-workspace.css. */
+:root {
+  --canvas: #f1ece6;
+  --header: #faf7f3;
+  --panel: #fffdf9;
+  --paper: #fffdf9;
+  --ink: #302f2d;
+  --muted: #695f54;
+  --line: #d7ccc0;
+  --rule: #e1d8cd;
+  --blue: #184d65;
+  --blue-fill: #185b75;
+  --blue-wash: #e5eff2;
+  --missing: #734820;
+  --missing-wash: #f1dfc2;
+}
+
+::selection { color: #123e50; background: #badce9; }
+
+.worklist-layout > .sheet {
+  border-radius: 7px;
+  box-shadow: none;
+}
+.worklist-rail, .snapshot-column { background: #fbf8f4; }
+.worklist-rail .sheet-header, .snapshot-column .sheet-header {
+  background: var(--header);
+  border-radius: 7px 7px 0 0;
+}
+.rail-brand { color: #154d66; }
+.worklist-patient, .history-details, .snapshot-group {
+  border-radius: 5px;
+  background: var(--panel);
+}
+.worklist-patient:hover, .history-details > summary:hover {
+  border-radius: 5px;
+  background: #f3ede5;
+}
+.worklist-patient[aria-current] {
+  border-color: #84a7b6;
+  background: var(--blue-wash);
+}
+.patient-avatar, .count-pill {
+  border-radius: 4px;
+  background: #eee5d9;
+  color: #635246;
+}
+.worklist-patient[aria-current] .patient-avatar {
+  background: #d2e4e9;
+  color: var(--blue);
+}
+.shift-strip, .snapshot-lead {
+  border-radius: 5px;
+  background: #f1ebe3;
+}
+.snapshot-lead { border-color: var(--line); }
+.pending-note {
+  border-color: var(--rule);
+  background: var(--header);
+}
+.history-event, .timeline-empty { border-left-color: #d4c9bc; }
+.history-event::before, .timeline-empty::before { background: #9b8671; }
+.button, .chart-header .primary { border-radius: 4px; }
+.button.primary:hover:not(:disabled) {
+  background: #10475e;
+  border-color: #10475e;
+}
+.button.secondary:hover:not(:disabled) { border-color: #84a7b6; }
+
+.quill-entry {
+  border-color: var(--line);
+  background: var(--panel);
+  box-shadow: 0 2px 8px #55422e0c;
+}
+.quill-entry:focus-within {
+  border-color: #84a7b6;
+  box-shadow: 0 0 0 3px #185b7514;
+}
+#quill-message::placeholder { color: #71695e; }
+.quill-user, .quill-review { background: var(--blue-wash); color: var(--blue); }
+.quill-hit, .quill-draft { border-left-color: #b7d0dd; }
+.snapshot-group [tabindex="-1"]:focus { outline-color: #11648a; background: #eaf3f7; }

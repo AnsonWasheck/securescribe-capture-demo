@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SecureScribe nursing documentation workspace.">
+  <title>Documentation · SecureScribe</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./chart-assets/chart.css">
+  <link rel="stylesheet" href="./chart-assets/documentation.css">
+
+<link rel="stylesheet" href="./worklist-theme.css"></head>
+<body>
+  <div class="workspace">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="SecureScribe home">
+        <img src="./assets/securescribe.svg" alt="" width="32" height="19">
+        <span class="brand-name">SecureScribe</span>
+      </a>
+      <nav class="topnav" aria-label="Workspace">
+        <a id="overview-link" href="./">At a glance</a>
+        <a id="documentation-nav" href="documentation.html" aria-current="page">Documentation</a>
+        <a id="handoff-link" href="handoff.html" hidden>Review &amp; handoff</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="patient-strip" aria-labelledby="patient-name">
+        <div class="patient-identity">
+          <h1 id="patient-name"></h1>
+          <p id="patient-meta"></p>
+        </div>
+        <div class="patient-actions">
+          <div class="patient-care-note"><strong>Care preference</strong><p id="patient-care-note"></p></div>
+        </div>
+      </section>
+
+      <div class="workspace-grid">
+        <section class="sheet composer" id="compose-card" aria-labelledby="compose-title">
+          <header class="sheet-header">
+            <div><h2 id="compose-title" tabindex="-1">Clinical note</h2><p id="compose-help">Document care in your own words.</p></div>
+            <span class="composer-state" id="composer-state" hidden></span>
+          </header>
+          <form id="compose-form" autocomplete="off">
+            <p class="correction-context" id="correction-context" hidden></p>
+            <p class="follow-up-context" id="follow-up-context" hidden></p>
+            <label class="sr-only" for="update-note">Clinical note</label>
+            <div class="note-field">
+              <textarea id="update-note" class="note-input" maxlength="4000" required></textarea>
+              <div id="source-preview" aria-hidden="true" hidden></div>
+            </div>
+            <div class="composer-meta"><span id="note-length" class="note-length"></span><button type="button" class="button text-button small" id="type-sample-note" hidden>Type sample note</button><p id="draft-status" class="draft-status" role="status"></p></div>
+            <div class="sheet-footer composer-actions">
+              <details class="event-time-details"><summary>Date &amp; time</summary><div class="event-fields" role="group" aria-label="Event date and time">
+                <label class="field-label" for="event-date"><span>Event date</span><input id="event-date" type="date" required></label>
+                <label class="field-label" for="event-time"><span>Event time</span><input id="event-time" type="time" required></label>
+              </div></details>
+              <div class="review-controls"><span class="shortcut-hint">Ctrl / ⌘ + Enter</span><button type="submit" class="button primary" id="review-note-button">Review note</button></div>
+            </div>
+          </form>
+          <section id="review-panel" aria-labelledby="compose-title" hidden></section>
+        </section>
+
+        <section class="sheet checklist" id="checklist-card" aria-labelledby="checklist-title">
+          <header class="sheet-header">
+            <div><h2 id="checklist-title">Baseline Assistant</h2><p id="baseline-help">Compare your draft with the saved baseline.</p></div><span id="capture-count" class="capture-count" hidden></span>
+          </header>
+          <div class="checklist-body">
+            <div id="intake-panel" hidden></div>
+            <div id="baseline-panel"></div>
+            <div class="checklist-heading" id="note-checklist-heading">
+              <input type="hidden" id="note-template" value="auto">
+              <span id="auto-detected-note">Identified from your note</span>
+              <p id="checklist-context"></p>
+            </div>
+            <div id="checklist-body"></div>
+          </div>
+          <p id="checklist-status" class="sr-only" role="status"></p>
+        </section>
+      </div>
+      <p class="save-status" id="toast" role="status"></p>
+    </main>
+  </div>
+
+  <dialog id="workspace-dialog" class="dialog" aria-labelledby="dialog-title">
+    <div id="dialog-content"></div>
+  </dialog>
+<script defer src="./chart-assets/sample-capture.js"></script><script defer src="./chart-assets/engine.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/intake.js"></script><script defer src="./chart-assets/patient-context.js"></script><script defer src="./chart-assets/documentation.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
+</html>

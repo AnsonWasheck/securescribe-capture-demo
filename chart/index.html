@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>
+    const legacyQuery = new URLSearchParams(location.search);
+    const legacyView = legacyQuery.get("view");
+    if (legacyView === "documentation" || legacyView === "handoff") {
+      legacyQuery.delete("view");
+      location.replace(legacyView + ".html?" + legacyQuery + location.hash);
+    }
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="SecureScribe psychiatric nursing patient overview.">
+  <title>SecureScribe</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./chart-assets/chart.css">
+  <link rel="stylesheet" href="./chart-assets/index.css">
+  <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+
+<link rel="stylesheet" href="./worklist-theme.css"></head>
+<body>
+  <div class="workspace">
+    <main class="worklist-layout">
+      <aside class="sheet worklist-rail" aria-labelledby="worklist-title">
+        <header class="sheet-header"><h2 id="worklist-title">Worklist</h2><span id="patient-count" class="count-pill"></span></header>
+        <div class="worklist-unit">Behavioral health <span>Inpatient unit</span></div>
+        <nav id="patient-list" aria-label="Patient worklist"></nav>
+        <footer class="rail-footer"><span class="rail-brand"><img src="./assets/securescribe.svg" alt="" width="24" height="14">SecureScribe</span>
+          <a id="handoff-nav" href="handoff.html">Review &amp; handoff</a>
+          <button type="button" class="reset-demo" id="reset-demo" aria-haspopup="dialog" aria-controls="reset-dialog">Reset demo</button>
+        </footer>
+      </aside>
+      <section class="sheet history-column" aria-labelledby="history-title">
+        <div class="worklist-breadcrumb"><a id="overview-nav" href="./" aria-current="page">Worklist</a><span aria-hidden="true">›</span><span>Patient chart</span><span class="workspace-local">Refresh restarts the demo</span></div>
+        <div class="history-content">
+        <header class="chart-header">
+          <div class="patient-main"><span id="patient-avatar" class="patient-avatar" aria-hidden="true"></span><div><h1 id="patient-name"></h1><p id="patient-meta" class="subtext"></p></div></div>
+          <a id="document-care" class="button primary" href="documentation.html">Document care</a><a id="documentation-nav" href="documentation.html" hidden>Documentation</a>
+        </header>
+        <div class="shift-strip"><div class="intake-status"><strong id="chart-status"></strong><button type="button" class="intake-link" id="view-intake" aria-haspopup="dialog" hidden>View saved intake</button></div><span id="worklist-date"></span></div>
+        <section class="open-items" aria-labelledby="open-items-title"><header><h2 id="open-items-title">Open items</h2><span id="open-items-count" class="subtext"></span></header><div id="worklist-followups"></div></section>
+        <div class="timeline-heading"><h2 id="history-title">Documentation timeline</h2><span id="timeline-count" class="subtext"></span></div>
+        <div id="patient-timeline" class="patient-timeline"></div>
+        </div>
+      </section>
+      <aside class="sheet snapshot-column" aria-labelledby="snapshot-title">
+        <div class="snapshot-scroll">
+        <header class="sheet-header"><h2 id="snapshot-title">Patient snapshot</h2><span id="snapshot-source" class="subtext"></span></header>
+        <div id="patient-snapshot"></div>
+        <button type="button" class="button secondary small snapshot-add" id="add-snapshot-item">+ Add snapshot item</button>
+        </div>
+        <section class="quill-dock" aria-label="Quill chat">
+          <div id="quill-panel" hidden>
+            <button type="button" id="quill-hide">Hide chat</button>
+            <div class="quill-scroll" id="quill-scroll">
+              <div id="quill-history" role="log" aria-label="Conversation with Quill" aria-live="polite" aria-relevant="additions"></div>
+            </div>
+          </div>
+          <form id="quill-form">
+            <button type="button" id="quill-toggle" aria-label="Talk to Quill" title="Talk to Quill" aria-controls="quill-panel">
+              <picture><source media="(prefers-reduced-motion: reduce)" srcset="./assets/quill-mark.svg#still"><img id="quill-mark" src="./assets/quill-mark.svg" width="44" height="44" alt=""></picture>
+            </button>
+            <div class="quill-entry">
+              <label class="sr-only" for="quill-message">Message Quill</label>
+              <input id="quill-message" maxlength="900" placeholder="Ask Quill…" autocomplete="off" required>
+              <button type="submit" class="quill-send">Send</button>
+            </div>
+          </form>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <dialog class="dialog" id="reset-dialog" aria-labelledby="reset-title" aria-describedby="reset-description">
+    <header class="dialog-header"><h2 id="reset-title">Reset the demo?</h2></header>
+    <div class="dialog-body"><p id="reset-description"></p><p id="reset-status" class="subtext" role="status" hidden></p></div>
+    <div class="dialog-actions"><button type="button" class="button secondary" id="cancel-reset" autofocus>Cancel</button><button type="button" class="button primary" id="confirm-reset">Reset and open intake</button></div>
+  </dialog>
+  <dialog class="dialog saved-intake" id="saved-intake-dialog" aria-labelledby="saved-intake-title">
+    <header class="dialog-header"><div><h2 id="saved-intake-title">Saved intake</h2><p class="dialog-patient" id="saved-intake-patient"></p></div>
+      <form method="dialog"><button type="submit" class="button text-button small" autofocus>Close</button></form></header>
+    <div class="dialog-body" id="saved-intake-body"></div>
+  </dialog>
+  <dialog class="dialog snapshot-dialog" id="snapshot-dialog" aria-labelledby="snapshot-edit-title">
+    <div class="dialog-header"><div><h2 id="snapshot-edit-title">Add snapshot item</h2><p id="snapshot-edit-patient" class="dialog-patient"></p></div><button type="button" class="button text-button small" id="snapshot-cancel">Cancel</button></div>
+    <form id="snapshot-form"><label class="field-label">Title<input name="title" maxlength="100" required></label><label class="field-label">Context<textarea name="text" maxlength="900" rows="4" required></textarea></label><p id="snapshot-form-status" role="status" class="subtext"></p><button type="submit" class="button primary">Save to snapshot</button></form>
+  </dialog>
+<script defer src="./chart-assets/sample-capture.js"></script><script defer src="./chart-assets/engine.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/intake.js"></script><script defer src="./chart-assets/patient-context.js"></script><script defer src="./chart-assets/chart-search.js"></script><script defer src="./chart-assets/worklist.js"></script><script defer src="./chart-assets/snapshot-controls.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
+</html>

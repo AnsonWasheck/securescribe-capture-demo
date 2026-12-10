@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Review saved observations and prepare the next shift handoff.">
+  <title>Review &amp; handoff · SecureScribe</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="./chart-assets/chart.css"><link rel="stylesheet" href="./chart-assets/handoff.css">
+
+<link rel="stylesheet" href="./worklist-theme.css"></head>
+<body>
+<div class="workspace">
+  <header class="topbar">
+    <a class="brand" href="./" aria-label="SecureScribe home"><img src="./assets/securescribe.svg" alt="" width="32" height="19"><span class="brand-name">SecureScribe</span></a>
+    <nav class="topnav" aria-label="Workspace"><a href="./" id="overview-link">At a glance</a><a href="documentation.html" id="documentation-link">Documentation</a><a href="handoff.html" id="handoff-link" aria-current="page">Review &amp; handoff</a></nav>
+  </header>
+  <main class="handoff" aria-label="Review and handoff">
+    <section class="patient-strip" aria-labelledby="handoff-patient-name"><div class="patient-identity"><h1 id="handoff-patient-name"></h1><p id="handoff-patient-context" class="subtext"></p></div><div class="handoff-patient-switch"><label class="sr-only" for="handoff-patient">Switch patient</label><select id="handoff-patient"></select></div></section>
+    <div class="handoff-intro"><div><h2>Review &amp; handoff</h2><p>Review saved observations and follow-ups, then add what the next shift needs to know.</p></div><time id="handoff-shift-date" class="handoff-meta"></time></div>
+    <div class="handoff-grid">
+      <section class="sheet handoff-summary" aria-labelledby="observations-title"><header class="sheet-header"><h2 id="observations-title">Latest documented</h2></header><div class="handoff-content"><div id="handoff-observations"></div><section class="handoff-section" aria-labelledby="safety-title"><h3 id="safety-title">Safety documentation</h3><div id="handoff-safety"></div></section><section class="handoff-section" aria-labelledby="changes-title"><h3 id="changes-title">Today's notes &amp; care</h3><div id="handoff-changes"></div></section></div></section>
+      <section class="sheet" aria-labelledby="next-title"><header class="sheet-header"><h2 id="next-title">For the next shift</h2></header><div class="handoff-content"><section class="handoff-section first-section" aria-labelledby="followups-title"><div class="handoff-section-heading"><h3 id="followups-title">Outstanding follow-ups</h3><span id="handoff-followup-count" class="handoff-meta" hidden></span></div><div id="handoff-followups"></div></section><section class="handoff-section"><label class="handoff-comment-label" for="handoff-comments">What else should they know?</label><p class="handoff-meta">Optional nursing context or instructions for the next shift.</p><textarea id="handoff-comments" maxlength="3000" rows="5" placeholder="Add a concern, preference, or item to follow up…"></textarea><p id="handoff-comments-status" class="handoff-meta" role="status"></p></section></div></section>
+    </div>
+    <div class="handoff-review-line" id="handoff-review"><p id="handoff-status" class="handoff-meta" role="status"></p><button class="button secondary" type="button" id="copy-handoff">Copy handoff</button><button class="button primary" type="button" id="mark-reviewed">Mark reviewed</button></div>
+    <p class="handoff-footnote">Demo only. Marking reviewed records your review of this summary; it does not send a handoff or update an EHR.</p>
+    <details class="handoff-copy-preview" id="handoff-copy-preview"><summary>Handoff text</summary><label class="sr-only" for="handoff-copy-text">Handoff text to copy</label><textarea id="handoff-copy-text" readonly rows="10"></textarea><p id="handoff-copy-status" class="handoff-meta" role="status"></p></details>
+  </main>
+</div>
+<script defer src="./chart-assets/sample-capture.js"></script><script defer src="./chart-assets/engine.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/handoff.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
+</html>

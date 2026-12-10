@@ -1,0 +1,19 @@
+# SecureScribe capture demo
+
+[Open the interactive demo](https://ansonwasheck.github.io/securescribe-capture-demo/).
+
+Start with **Maya Rivera → Start intake** to document an admission. Choose **Evan Brooks → Document care** to reassess a patient with a saved baseline. Both encounters show the patient card above the recording and transcript. The right panel holds the intake requirements or the patient's baseline comparison.
+
+Choose **Yes**, then **Start recording**, to run a silent, scripted conversation. The waveform rises and falls with the dialogue. **Skip to end** completes the conversation. Open **Full transcript** to edit the words. Choosing **No** at the recording prompt opens manual documentation.
+
+Save Maya's completed intake to establish her baseline. The next **Document care** visit compares new observations with that baseline. In a reassessment, hover over a captured finding to see its source or select it to edit the transcript.
+
+## Run locally
+
+Use Node.js 22.12 or newer. From the demo folder, run:
+
+```sh
+node serve.mjs
+```
+
+Open the [local worklist](http://127.0.0.1:4173/). To use another port, run `node serve.mjs 4180`. For static hosting, run `node build.mjs` and serve the generated `dist/` directory. All fonts, icons and fictional patient scenarios are included. Changes stay in the browser's demo session.

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="quill-title">
+  <title id="quill-title">Quill</title>
+  <style>
+    .lift, .turn, .ray { animation-duration: 7.2s; animation-iteration-count: infinite; }
+    .lift { transform: translateY(10px); animation-name: quill-lift; animation-timing-function: ease-in-out; }
+    .turn { animation-name: quill-turn; animation-timing-function: cubic-bezier(.48,0,.42,1); }
+    .ray {
+      width: var(--length);
+      transform: translateY(var(--drop, 0px)) rotate(var(--fold));
+      animation-name: quill-unfold;
+      animation-timing-function: cubic-bezier(.42,0,.3,1);
+    }
+    @keyframes quill-lift {
+      0%, 100% { transform: translateY(10px); }
+      15% { transform: translateY(9px); }
+      43% { transform: translateY(-.7px); }
+      62% { transform: translateY(.6px); }
+      89% { transform: translateY(10.8px); }
+    }
+    @keyframes quill-turn {
+      0%, 15% { transform: rotate(0deg); }
+      89%, 100% { transform: rotate(360deg); }
+    }
+    @keyframes quill-unfold {
+      0%, 100% {
+        width: var(--length);
+        transform: translateY(var(--drop, 0px)) rotate(var(--fold));
+      }
+      17%, 87% {
+        width: var(--length);
+        transform: translateY(var(--drop, 0px)) rotate(calc(var(--fold) + var(--lean, 0deg)));
+      }
+      43% { width: var(--reach); transform: translateY(0) rotate(var(--open)); }
+      62% { width: var(--pulse); transform: translateY(0) rotate(var(--open)); }
+    }
+    #still:target .lift, #still:target .turn, #still:target .ray { animation: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .lift, .turn, .ray { animation: none; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="quill-ink" x1="8" y1="10" x2="54" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3a9fb1"/>
+      <stop offset=".55" stop-color="#167b95"/>
+      <stop offset="1" stop-color="#155d75"/>
+    </linearGradient>
+    <mask id="quill-silhouette" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+      <g id="still" transform="translate(32 32)" fill="white">
+        <g class="lift"><g class="turn">
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:0deg;--fold:0deg;--length:31px;--drop:2px;--reach:26px;--pulse:29px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:45deg;--fold:90deg;--length:7.5px;--reach:25px;--pulse:24px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:90deg;--fold:90deg;--length:7.5px;--reach:28px;--pulse:26px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:135deg;--fold:180deg;--length:31px;--drop:2px;--reach:25px;--pulse:28px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:180deg;--fold:225deg;--length:28px;--lean:-7deg;--reach:29px;--pulse:26px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:225deg;--fold:270deg;--length:28px;--lean:-3deg;--reach:25px;--pulse:28px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:270deg;--fold:315deg;--length:28px;--lean:7deg;--reach:28px;--pulse:25px"/>
+          <rect class="ray" x="-3" y="-3" height="6" rx="3" style="--open:315deg;--fold:360deg;--length:31px;--drop:2px;--reach:25px;--pulse:27px"/>
+        </g></g>
+      </g>
+    </mask>
+  </defs>
+  <rect width="64" height="64" fill="url(#quill-ink)" mask="url(#quill-silhouette)"/>
+</svg>

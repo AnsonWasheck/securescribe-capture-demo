@@ -1,0 +1,30 @@
+<main class="consent-screen" id="consent-screen" aria-labelledby="consent-question">
+  <header class="consent-nav">
+    <a data-consent-worklist href="./">
+      <img src="./assets/securescribe.svg" width="32" height="20" alt="">
+      <span>SecureScribe<small>← Back to worklist</small></span>
+    </a>
+    <span class="consent-encounter-title">Baseline reassessment</span>
+  </header>
+  <section class="consent-options">
+    <p id="consent-patient"></p>
+    <h1 id="consent-question">Does the patient consent to being recorded?</h1>
+    <div class="consent-choices">
+      <button type="button" disabled id="consent-yes" aria-label="Yes" class="consent-choice" aria-describedby="consent-yes-help">
+        <span class="consent-orb consent-allow">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></svg>
+          Yes
+        </span>
+        <span class="consent-caption" id="consent-yes-help">Open audio capture</span>
+      </button>
+      <button type="button" disabled id="consent-no" aria-label="No" class="consent-choice" aria-describedby="consent-no-help">
+        <span class="consent-orb consent-decline">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          No
+        </span>
+        <span class="consent-caption" id="consent-no-help">Document manually</span>
+      </button>
+    </div>
+    <p id="consent-status" role="status"></p>
+  </section>
+</main>
