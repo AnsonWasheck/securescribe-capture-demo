@@ -44,11 +44,10 @@ function speechLevels(turns) {
   return levels;
 }
 
-// Only the ends meet. Across the interior, two broad translucent layers
-// cross at different heights and the overlap supplies their darker shade.
+// Two independently phased fills travel along one sine-wave centerline.
 const layers = [
-  {color:'rgba(142, 190, 178, .74)', offset:.7, frequency:.9, lift:-.10},
-  {color:'rgba(60, 140, 148, .63)', offset:2.35, frequency:1.09, lift:.08}
+  {color:'rgba(142, 190, 178, .74)', offset:.7, frequency:.88, speed:.68},
+  {color:'rgba(60, 140, 148, .63)', offset:2.35, frequency:1.07, speed:1.12}
 ];
 function makeGeometry(width, height) {
   const span = width * .88;
@@ -64,25 +63,29 @@ function makeGeometry(width, height) {
       taper: Math.sin(t * Math.PI) ** .90
     };
   });
-  return {width, band, amplitude, points, lower:new Float32Array(points.length)};
+  return {width, band, amplitude, points, centers:new Float32Array(points.length), radii:new Float32Array(points.length), lower:new Float32Array(points.length)};
 }
 
 function paint(ctx, geometry, phase, depth) {
-  const {width, band, amplitude, points, lower} = geometry;
+  const {width, band, amplitude, points, centers, radii, lower} = geometry;
   ctx.clearRect(0, 0, width, band);
-  for (const {color, offset, frequency, lift} of layers) {
+  points.forEach(({angle, taper}, i) => {
+    const scale = amplitude * depth * taper;
+    centers[i] = band / 2 + scale * .59 * Math.sin(angle - .51 * phase);
+    radii[i] = scale * .75;
+  });
+  for (const {color, offset, frequency, speed} of layers) {
     const path = new Path2D();
-    const sway = .58 * Math.sin(phase + offset);
-    const swell = .48 + .16 * Math.cos(phase + offset);
-    points.forEach(({x, angle, taper}, i) => {
-      const scale = amplitude * taper * depth;
-      const ridge = swell * Math.sin(frequency * angle + offset + sway);
-      const rise = .24 * Math.sin(.42 * angle + phase + offset);
-      const center = band / 2 + scale * (ridge + rise + lift);
-      const thickness = scale * (.34 + .08 * Math.cos(.57 * angle - .55 * phase + offset));
-      if (i === 0) path.moveTo(x, center - thickness);
-      else path.lineTo(x, center - thickness);
-      lower[i] = center + thickness;
+    const layerPhase = speed * phase + offset;
+    points.forEach(({x, angle}, i) => {
+      const tilt = .36 * Math.sin(frequency * angle - layerPhase);
+      const halfHeight = .56 + .08 * Math.cos(.63 * angle + layerPhase);
+      // Both reaches lie in [0.12, 1]. Each layer contains the centerline
+      // and stays inside the common envelope, even at opposite phases.
+      const upper = centers[i] - radii[i] * (halfHeight + tilt);
+      lower[i] = centers[i] + radii[i] * (halfHeight - tilt);
+      if (i === 0) path.moveTo(x, upper);
+      else path.lineTo(x, upper);
     });
     for (let i = points.length - 1; i >= 0; i--) path.lineTo(points[i].x, lower[i]);
     path.closePath();
