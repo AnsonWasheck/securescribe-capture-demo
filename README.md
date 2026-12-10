@@ -19,3 +19,7 @@ node serve.mjs
 ```
 
 Open the [local worklist](http://127.0.0.1:4173/). To use another port, run `node serve.mjs 4180`. For static hosting, run `node build.mjs` and serve the generated `dist/` directory. All fonts, icons and fictional patient scenarios are included. Changes stay in the browser's demo session.
+
+## Publish demo updates
+
+Push each finished demo update to `main` in [securescribe-capture-demo](https://github.com/AnsonWasheck/securescribe-capture-demo). The **Publish demo** workflow deploys it to GitHub Pages. Verify the updated interaction on the live demo before sharing its link.

@@ -1,18 +1,6 @@
-.silent-wave {
-  display: grid;
-  place-items: center;
+.silent-wave,
+.silent-wave canvas {
+  display: block;
   width: 100%;
   height: 100%;
-  container-type: size;
-}
-/* CapturePanels renders the 544px-wide website signal at 226px tall in split
-   view and 79px in full view. Fit that original artwork inside either card. */
-.silent-wave svg {
-  display: block;
-  width: min(100cqw, calc(100cqh * 544 / 226));
-  height: min(100cqh, calc(100cqw * 226 / 544));
-}
-[data-view="full"] .silent-wave svg {
-  width: min(100cqw, calc(100cqh * 544 / 79));
-  height: min(100cqh, calc(100cqw * 79 / 544));
 }

@@ -1,75 +1,103 @@
-// Compiled from the original, unmodified website component in
-// walkthrough/src/hero-audio/ConfluenceWave.jsx. JSX produces SVG descriptors
-// so the standalone player can update just the three paths at the hero frame rate.
-// wave:svg-descriptors
-var tables = /* @__PURE__ */ new WeakMap();
-function useMemo(compute, [levels, fps]) {
-  let entry = tables.get(levels);
-  if (!entry || entry.fps !== fps) {
-    entry = { fps, frames: compute() };
-    tables.set(levels, entry);
-  }
-  return entry.frames;
-}
-var svg_descriptors_default = { createElement(tag, props, ...children) {
-  return { tag, props, children };
-} };
+// Motion and artwork from walkthrough/src/hero-audio/ConfluenceWave.jsx.
+// The recording levels below use the original Remotion composition clock.
+const restingSpeed = 0.82;
+const releaseSeconds = 0.16;
 
-// walkthrough/src/hero-audio/ConfluenceWave.jsx
-var width = 520;
-var height = 178;
-var restingDepth = 0.3;
-var restingSpeed = 0.82;
-var releaseSeconds = 0.16;
-var emptyLevels = [];
-var points = Array.from({ length: 201 }, (_, index) => {
-  const fraction = index / 200;
-  const x = 2 * fraction - 1;
-  return {
-    x,
-    screenX: (width * (0.05 + 0.9 * fraction)).toFixed(2),
-    taper: Math.pow(Math.cos(x * Math.PI / 2), 1.35)
-  };
-});
-function signalFrames(levels, fps) {
+export function buildPoses(levels) {
+  const poses = [];
   let level = 0;
   let phase = 1.2 + 2.1 + 7 * 0.36;
-  const frames = [];
-  const count = levels.length + Math.ceil(12 * releaseSeconds * fps);
-  for (let index = 0; index < count; index++) {
-    const target = Math.max(0, Math.min(1, levels[index] || 0));
+  const count = levels.length + Math.ceil(12 * releaseSeconds * heroFps);
+  for (let frame = 0; frame < count; frame++) {
+    const target = Math.max(0, Math.min(1, levels[frame] || 0));
     const response = target > level ? 0.045 : releaseSeconds;
-    level += (target - level) * (1 - Math.exp(-1 / (fps * response)));
-    frames.push({ phase, depth: restingDepth + (1 - restingDepth) * level ** 0.74 });
-    phase += (restingSpeed + 5.1 * Math.sqrt(level)) / fps;
+    level += (target - level) * (1 - Math.exp(-1 / (heroFps * response)));
+    poses.push({phase, depth: 0.30 + 0.70 * level ** 0.74});
+    phase += (restingSpeed + 5.1 * Math.sqrt(level)) / heroFps;
   }
-  return frames;
+  return poses;
 }
-function ConfluenceWave({ frame, fps, levels = emptyLevels, ...svgProps }) {
-  const frames = useMemo(() => signalFrames(levels, fps), [levels, fps]);
-  const index = Math.max(0, Math.floor(frame));
-  const last = frames.length - 1;
-  const pose = frames[Math.min(index, last)];
-  const phase = pose.phase + Math.max(0, index - last) * restingSpeed / fps;
-  const amplitude = height * 0.4 * pose.depth;
-  const upper = [];
-  const lower = [];
-  const fold = [];
-  for (const { x, screenX, taper } of points) {
-    const spine = 0.18 * Math.sin(3 * x - 0.6 * phase);
-    const crossing = Math.sin(5.4 * x - phase);
-    const radius = 0.13 + 0.67 * Math.abs(crossing);
-    const point = (value) => screenX + "," + (height / 2 - value * taper * amplitude).toFixed(2);
-    upper.push(point(spine + radius));
-    lower.push(point(spine - 0.84 * radius));
-    fold.push(point(spine + 0.5 * crossing));
+
+export function samplePose(poses, elapsedMs) {
+  const frame = Math.max(0, elapsedMs * heroFps / 1000);
+  const last = poses.length - 1;
+  if (frame >= last) {
+    return {phase: poses[last].phase + (frame - last) * restingSpeed / heroFps, depth: poses[last].depth};
   }
-  const crest = "M" + upper.join(" L");
-  return /* @__PURE__ */ svg_descriptors_default.createElement("svg", { viewBox: `0 0 ${width} ${height}`, width: "100%", height: "100%", "aria-hidden": "true", ...svgProps }, /* @__PURE__ */ svg_descriptors_default.createElement("path", { d: crest + " L" + lower.reverse().join(" L") + " Z", fill: "#88b8b7" }), /* @__PURE__ */ svg_descriptors_default.createElement("path", { d: crest + " L" + fold.reverse().join(" L") + " Z", fill: "#599b9e" }), /* @__PURE__ */ svg_descriptors_default.createElement("path", { d: crest, fill: "none", stroke: "#347e86", strokeWidth: "1.65", strokeLinecap: "round", strokeLinejoin: "round" }));
+  const index = Math.floor(frame);
+  const mix = frame - index;
+  const a = poses[index];
+  const b = poses[index + 1];
+  return {phase: a.phase + (b.phase - a.phase) * mix, depth: a.depth + (b.depth - a.depth) * mix};
 }
-export {
-  ConfluenceWave
-};
+
+const segments = 200;
+const signalWidth = 468; // The visible 90% of the original 520-unit SVG.
+const signalHeight = 178;
+const tapers = Float64Array.from({length: segments + 1}, (_, i) =>
+  Math.cos((2 * i / segments - 1) * Math.PI / 2) ** 1.35
+);
+
+// Scratch buffers are reused by each synchronous paint.
+const lower = new Float64Array(segments + 1);
+const fold = new Float64Array(segments + 1);
+
+export function drawConfluenceWave(ctx, {phase, depth}, density) {
+  // Rotate each sine by one evenly spaced sample. This draws the same two
+  // sinusoids without recalculating their trigonometry at every vertex.
+  const spineStep = 6 * density / segments;
+  const crossingStep = 10.8 * density / segments;
+  const spineSinStep = Math.sin(spineStep), spineCosStep = Math.cos(spineStep);
+  const crossSinStep = Math.sin(crossingStep), crossCosStep = Math.cos(crossingStep);
+  const spineStart = -3 * density - 0.6 * phase;
+  const crossStart = -5.4 * density - phase;
+  let spineSin = Math.sin(spineStart), spineCos = Math.cos(spineStart);
+  let crossSin = Math.sin(crossStart), crossCos = Math.cos(crossStart);
+  const crest = new Path2D();
+  const amplitude = signalHeight * 0.40 * depth;
+
+  for (let i = 0; i <= segments; i++) {
+    const x = i * signalWidth / segments;
+    const scale = tapers[i] * amplitude;
+    const spine = 0.18 * spineSin;
+    const radius = 0.13 + 0.67 * Math.abs(crossSin);
+    const topY = signalHeight / 2 - (spine + radius) * scale;
+    lower[i] = signalHeight / 2 - (spine - 0.84 * radius) * scale;
+    fold[i] = signalHeight / 2 - (spine + 0.50 * crossSin) * scale;
+    if (i === 0) crest.moveTo(x, topY);
+    else crest.lineTo(x, topY);
+
+    const nextSpine = spineSin * spineCosStep + spineCos * spineSinStep;
+    spineCos = spineCos * spineCosStep - spineSin * spineSinStep;
+    spineSin = nextSpine;
+    const nextCross = crossSin * crossCosStep + crossCos * crossSinStep;
+    crossCos = crossCos * crossCosStep - crossSin * crossSinStep;
+    crossSin = nextCross;
+  }
+
+  const body = new Path2D(crest);
+  const surface = new Path2D(crest);
+  for (let i = segments; i >= 0; i--) {
+    const x = i * signalWidth / segments;
+    body.lineTo(x, lower[i]);
+    surface.lineTo(x, fold[i]);
+  }
+  body.closePath();
+  surface.closePath();
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.save();
+  ctx.scale(ctx.canvas.width / signalWidth, ctx.canvas.height / signalHeight);
+  ctx.fillStyle = '#88b8b7';
+  ctx.fill(body);
+  ctx.fillStyle = '#599b9e';
+  ctx.fill(surface);
+  ctx.strokeStyle = '#347e86';
+  ctx.lineWidth = 1.65;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke(crest);
+  ctx.restore();
+}
 
 // The recording portion of the homepage composition, from its timeline.js.
 export const heroFps = 24;

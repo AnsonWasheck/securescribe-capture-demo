@@ -34,8 +34,8 @@ main.display {width:var(--capture-width);margin:clamp(10px,1.4vh,20px) auto}
 .capture-heading h2,.baseline-scene .baseline-checklist h2 {display:flex;align-items:center;gap:9px;font-size:clamp(1.125rem,1.5vw,1.4rem);letter-spacing:-.03em;line-height:1.18;font-weight:650;color:#313b3c;margin:0}
 .capture-heading h2 svg,.baseline-checklist h2 svg {flex:none;width:21px;height:22px;color:#266779}
 .capture-workspace button {font:inherit;cursor:pointer}
-.capture-signal {height:45%;flex:none;margin:0 12px}
-.capture-workspace[data-view=full] .capture-signal {height:14%}
+.capture-signal {height:45%;flex:none;margin-inline:clamp(7px,1vw,16px)}
+.capture-workspace[data-view=full] .capture-signal {height:14%;margin-inline:clamp(3px,.42vw,7px)}
 @media(prefers-reduced-motion:no-preference) {
   .capture-signal {transition:height 220ms cubic-bezier(.22,.72,.3,1)}
 }
@@ -54,8 +54,8 @@ body:has(.baseline-scene) .chart-actions {width:var(--capture-width);border-radi
   .capture-preference {max-width:100%}
   .capture-workspace {height:clamp(482px,76svh,715px)}
   .capture-heading,.baseline-scene .baseline-checklist header {min-height:56px}
-  .capture-signal {height:39%;margin-inline:4px}
-  .capture-workspace[data-view=full] .capture-signal {height:12%}
+  .capture-signal {height:clamp(142px,53vw,220px)}
+  .capture-workspace[data-view=full] .capture-signal {height:clamp(60px,15vw,78px)}
   .capture-home {font-size:1.06rem}
   .capture-home img {width:24px}
 }

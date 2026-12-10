@@ -138,6 +138,7 @@ function refreshEvidence() {
 }
 function setExpanded(open) {
   workspace.dataset.view = open ? 'full' : 'split';
+  wave.toggleAttribute('compact', open);
   recent.hidden = open;
   detail.hidden = !open;
   expand.setAttribute('aria-expanded',String(open));
