@@ -20,8 +20,13 @@ const envelopes = {
 };
 
 const sampleMs = 1000 / 12;
-const idlePose = {phase: 2.4, depth: .49};
-const radiansPerMs = 2 * Math.PI / 8200;
+const restingDepth = .30;
+// The original homepage drift is independent of the scripted transcript clock.
+const radiansPerMs = .82 / 1000;
+const responses = [
+  {lag:2, gain:.88}, {lag:0, gain:1}, {lag:4, gain:.78}, {lag:1, gain:.96}
+];
+const idlePose = {phase:1.2 + 2.1 + 7 * .36, depths:responses.map(() => restingDepth)};
 
 function speechLevels(turns) {
   const levels = [];
@@ -44,54 +49,52 @@ function speechLevels(turns) {
   return levels;
 }
 
-// Two independently phased fills travel along one sine-wave centerline.
-const layers = [
-  {color:'rgba(142, 190, 178, .74)', offset:.7, frequency:.88, speed:.68},
-  {color:'rgba(60, 140, 148, .63)', offset:2.35, frequency:1.07, speed:1.12}
-];
-function makeGeometry(width, height) {
-  const span = width * .88;
-  const cycles = Math.min(2.25, Math.max(1.65, span / 310));
-  const amplitude = Math.min(height / 2.85, span * .155, 114);
-  const band = Math.min(height, Math.ceil(amplitude * 2.85 + 4));
-  const segments = Math.ceil(cycles * 46);
-  const points = Array.from({length: segments + 1}, (_, i) => {
-    const t = i / segments;
-    return {
-      x: (width - span) / 2 + span * t,
-      angle: 2 * Math.PI * (t - .5) * cycles,
-      taper: Math.sin(t * Math.PI) ** .90
-    };
-  });
-  return {width, band, amplitude, points, centers:new Float32Array(points.length), radii:new Float32Array(points.length), lower:new Float32Array(points.length)};
-}
+// Use the homepage ConfluenceWave's 520 × 178 coordinates, two fills, and crest.
+const width = 520, height = 178;
+const points = Array.from({length:201}, (_, index) => {
+  const fraction = index / 200;
+  const x = 2 * fraction - 1;
+  const position = fraction * (responses.length - 1);
+  const left = Math.min(Math.floor(position), responses.length - 2);
+  const t = position - left;
+  return {x, px:width * (.05 + .90 * fraction), taper:Math.cos(x * Math.PI / 2) ** 1.35,
+    left, blend:t * t * (3 - 2 * t)};
+});
+const lower = new Float32Array(points.length);
+const fold = new Float32Array(points.length);
 
-function paint(ctx, geometry, phase, depth) {
-  const {width, band, amplitude, points, centers, radii, lower} = geometry;
-  ctx.clearRect(0, 0, width, band);
-  points.forEach(({angle, taper}, i) => {
-    const scale = amplitude * depth * taper;
-    centers[i] = band / 2 + scale * .59 * Math.sin(angle - .51 * phase);
-    radii[i] = scale * .75;
-  });
-  for (const {color, offset, frequency, speed} of layers) {
-    const path = new Path2D();
-    const layerPhase = speed * phase + offset;
-    points.forEach(({x, angle}, i) => {
-      const tilt = .36 * Math.sin(frequency * angle - layerPhase);
-      const halfHeight = .56 + .08 * Math.cos(.63 * angle + layerPhase);
-      // Both reaches lie in [0.12, 1]. Each layer contains the centerline
-      // and stays inside the common envelope, even at opposite phases.
-      const upper = centers[i] - radii[i] * (halfHeight + tilt);
-      lower[i] = centers[i] + radii[i] * (halfHeight - tilt);
-      if (i === 0) path.moveTo(x, upper);
-      else path.lineTo(x, upper);
-    });
-    for (let i = points.length - 1; i >= 0; i--) path.lineTo(points[i].x, lower[i]);
-    path.closePath();
-    ctx.fillStyle = color;
-    ctx.fill(path);
+function paint(ctx, {phase, depths}) {
+  const crest = new Path2D();
+  for (const [i, point] of points.entries()) {
+    const {x, px, taper, left, blend} = point;
+    const depth = depths[left] + (depths[left + 1] - depths[left]) * blend;
+    const scale = height * .40 * taper * depth;
+    const spine = .18 * Math.sin(3 * x - .6 * phase);
+    const crossing = Math.sin(5.4 * x - phase);
+    const radius = .13 + .67 * Math.abs(crossing);
+    const top = height / 2 - scale * (spine + radius);
+    if (i === 0) crest.moveTo(px, top);
+    else crest.lineTo(px, top);
+    lower[i] = height / 2 - scale * (spine - .84 * radius);
+    fold[i] = height / 2 - scale * (spine + .50 * crossing);
   }
+  const body = new Path2D(crest);
+  const surface = new Path2D(crest);
+  for (let i = points.length - 1; i >= 0; i--) {
+    body.lineTo(points[i].px, lower[i]);
+    surface.lineTo(points[i].px, fold[i]);
+  }
+  body.closePath();
+  surface.closePath();
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#88b8b7';
+  ctx.fill(body);
+  ctx.fillStyle = '#599b9e';
+  ctx.fill(surface);
+  ctx.lineWidth = 1.65;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.strokeStyle = '#347e86';
+  ctx.stroke(crest);
 }
 
 class SilentWave extends HTMLElement {
@@ -104,22 +107,15 @@ class SilentWave extends HTMLElement {
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
     this.pose = idlePose;
     this.resize = new ResizeObserver(([entry]) => {
-      const {width, height} = entry.contentRect;
-      if (width <= 0 || height <= 0) {
-        this.geometry = null;
-        this.update();
-        return;
+      const rect = entry.contentRect;
+      this.hasSize = rect.width > 0 && rect.height > 0;
+      if (this.hasSize) {
+        const density = Math.min(devicePixelRatio, 2);
+        this.canvas.width = Math.max(1, Math.round(rect.width * density));
+        this.canvas.height = Math.max(1, Math.round(rect.height * density));
+        this.ctx.setTransform(this.canvas.width / width, 0, 0, this.canvas.height / height, 0, 0);
+        paint(this.ctx, this.pose);
       }
-      const geometry = makeGeometry(width, height);
-      const density = Math.min(devicePixelRatio, 2);
-      const pixelsX = Math.max(1, Math.round(width * density));
-      const pixelsY = Math.max(1, Math.round(geometry.band * density));
-      if (this.canvas.width !== pixelsX) this.canvas.width = pixelsX;
-      if (this.canvas.height !== pixelsY) this.canvas.height = pixelsY;
-      this.canvas.style.height = geometry.band + 'px';
-      this.ctx.setTransform(pixelsX / width, 0, 0, pixelsY / geometry.band, 0, 0);
-      this.geometry = geometry;
-      paint(this.ctx, geometry, this.pose.phase, this.pose.depth);
       this.update();
     });
     this.visibility = new IntersectionObserver(([entry]) => {
@@ -149,7 +145,7 @@ class SilentWave extends HTMLElement {
   }
   update = () => {
     const moving = this.dataset.state === 'idle' || this.dataset.state === 'running';
-    if (moving && this.geometry && this.visible && !document.hidden && !this.motion.matches) {
+    if (moving && this.hasSize && this.visible && !document.hidden && !this.motion.matches) {
       // Keep the same clock when the panel animates between its two heights.
       this.frame ??= requestAnimationFrame(this.draw);
     } else {
@@ -163,15 +159,20 @@ class SilentWave extends HTMLElement {
     // The transcript can run faster than real time. Its clock sets the height
     // only; the same wall-clock rhythm carries both idle and recording motion.
     const phase = this.pose.phase + delta * radiansPerMs;
-    let target = idlePose.depth;
-    if (this.dataset.state === 'running') {
-      const level = this.levels[Math.floor(this.elapsed() / sampleMs)] || 0;
-      target += (1 - idlePose.depth) * level;
-    }
-    const depth = target + (this.pose.depth - target) * Math.exp(-delta / 340);
+    const running = this.dataset.state === 'running';
+    const sample = running ? Math.floor(this.elapsed() / sampleMs) : 0;
+    // Each part of the fold follows a slightly different moment of the
+    // same phrase. Smooth the attack and release without moving the crests.
+    const depths = responses.map(({lag, gain}, i) => {
+      const level = running ? this.levels[sample - lag] || 0 : 0;
+      const target = restingDepth + (1 - restingDepth) * gain * level ** .74;
+      const previous = this.pose.depths[i];
+      const responseMs = target > previous ? 65 : 230;
+      return target + (previous - target) * Math.exp(-delta / responseMs);
+    });
     this.previousFrame = now;
-    this.pose = {phase, depth};
-    paint(this.ctx, this.geometry, phase, depth);
+    this.pose = {phase, depths};
+    paint(this.ctx, this.pose);
     this.frame = requestAnimationFrame(this.draw);
   };
 }
