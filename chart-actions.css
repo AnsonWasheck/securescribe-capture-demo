@@ -8,15 +8,12 @@
   background:#faf7f3;
   display:flex;
   align-items:center;
-  justify-content:space-between;
+  justify-content:flex-end;
   flex-wrap:wrap;
   gap:6px 12px;
   color:#514e47;
   font:500 14px/1.4 'DM Sans',sans-serif;
 }
-.chart-note { display:flex; align-items:center; gap:clamp(12px,2vw,24px); margin-left:auto; }
-.chart-actions a { display:inline-flex; align-items:center; min-height:36px; color:#245563; text-decoration:none; }
-.chart-actions a:hover { text-decoration:underline; }
 .chart-actions button {
   padding:7px 13px; min-height:36px; border:1px solid #184d65; border-radius:4px;
   font:inherit; cursor:pointer; color:white; background:#185b75;
@@ -30,5 +27,5 @@
 .chart-status:not(:empty) { flex-basis:100%; text-align:right; color:#734820; }
 @media(max-width:767px), (pointer:coarse) and (max-width:1000px) {
   .chart-actions { padding:6px 10px; }
-  .chart-actions a,.chart-actions button { min-height:44px; }
+  .chart-actions button { min-height:44px; }
 }

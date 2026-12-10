@@ -33,7 +33,8 @@ byId("view-intake").addEventListener("click", () => {
   const note = entry && engine.shiftNote([entry]);
   const date = entry?.date && new Date(entry.date + "T12:00:00").toLocaleDateString(undefined, { dateStyle: "medium" });
   byId("saved-intake-patient").textContent = [selected.name, date, entry?.time && engine.formatTime(entry.time)].filter(Boolean).join(" · ");
-  const sections = intakeSections(state.intake.values ?? entry?.intake, state.intake.criteria);
+  const consent = state.recordingConsent === null ? "Not recorded" : state.recordingConsent ? "Yes" : "No";
+  const sections = '<p class="history-meta">Recording consent at intake · ' + consent + '</p>' + intakeSections(state.intake.values ?? entry?.intake, state.intake.criteria);
   byId("saved-intake-body").innerHTML = sections + (note
     ? '<details class="intake-read-section"><summary>Clinical note</summary><p class="history-full">' + safe(note) + '</p></details>' : "");
   const firstSection = byId("saved-intake-body").querySelector("details");
@@ -111,8 +112,10 @@ function render() {
   byId("patient-meta").textContent = "Room " + selected.room + " · " + selected.id;
   byId("patient-avatar").textContent = selected.name.split(" ").map(name => name[0]).join("");
   const docLink = store.documentLink(selected.id, resume?.params || {});
-  const intakeLink = (state.draft?.text || state.intakeDraft) && !state.intakeDraft?.capture ? docLink : captureLink(selected.id, "intake");
-  byId("document-care").href = isIntake ? intakeLink : captureLink(selected.id);
+  const hasManualDraft = (state.draft?.text || state.intakeDraft) && !state.intakeDraft?.capture;
+  const intakeLink = state.recordingConsent !== null && hasManualDraft ? docLink : captureLink(selected.id, "intake");
+  const reassessmentLink = state.recordingConsent === true ? captureLink(selected.id) : store.documentLink(selected.id, { ...resume?.params, mode: "manual" });
+  byId("document-care").href = isIntake ? intakeLink : reassessmentLink;
   byId("document-care").textContent = isIntake ? (state.intakeDraft || state.draft ? "Resume intake" : "Start intake") : "Document care";
   byId("documentation-nav").href = isIntake ? intakeLink : docLink;
   byId("overview-nav").href = "./?patient=" + encodeURIComponent(selected.id);

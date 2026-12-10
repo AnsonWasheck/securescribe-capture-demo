@@ -15,12 +15,12 @@ export async function buildHeroCapture(outDir) {
   await Promise.all([
     writeFile(join(assets,'screen.css'),styles.join('\n')),
     writeFile(join(outDir,'recording-consent.js'),consentScripts.join('\n')),
-    ...['baseline-capture.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
+    ...['baseline-capture.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js','remotion-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
   ]);
   await writeFile(join(outDir,'capture.html'),`<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recording consent · SecureScribe</title>
+<title>Patient encounter · SecureScribe</title>
 <link rel="icon" href="./assets/securescribe.svg">
 <link rel="preload" href="./assets/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <style>${gateStyles}</style>

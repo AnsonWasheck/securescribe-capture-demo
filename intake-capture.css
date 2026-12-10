@@ -1,13 +1,132 @@
-.ic-count { margin:12px var(--capture-inset) 0;color:#466661;font-size:.87rem }
-.ic-row { border-bottom:1px solid #e3dbd0;font-size:.9rem;color:#253b3c }
-.ic-row summary { display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer;min-height:49px;gap:10px;padding:6px 2px }
+.ic-progress {
+  margin:16px var(--capture-inset) 20px;
+}
+.ic-count {
+  margin:0 0 7px;
+  color:#42645d;
+  font-size:.85rem;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.ic-progress progress {
+  appearance:none;
+  display:block;
+  width:100%;
+  height:5px;
+  border:0;
+  border-radius:4px;
+  overflow:hidden;
+  color:#408176;
+  background:#e5e3db;
+}
+.ic-progress progress::-webkit-progress-bar {background:#e5e3db}
+.ic-progress progress::-webkit-progress-value {background:#408176;border-radius:4px}
+.ic-progress progress::-moz-progress-bar {background:#408176;border-radius:4px}
+
+.ic-group {
+  margin:0 clamp(12px,1.1vw,20px) 18px;
+  border:1px solid #d7cfc3;
+  border-radius:10px;
+  background:#fdfbf7;
+}
+.ic-group-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:11px 14px;
+  border-radius:9px 9px 0 0;
+  border-bottom:1px solid #d7cfc3;
+  background:#ede8df;
+}
+.ic-group-heading h3 {
+  margin:0;
+  color:#344b49;
+  font-size:.99rem;
+  line-height:1.3;
+  letter-spacing:-.015em;
+  font-weight:660;
+}
+.ic-group-count {
+  flex:none;
+  color:#5d625a;
+  font-size:.76rem;
+  font-weight:620;
+  font-variant-numeric:tabular-nums;
+}
+.ic-row {font-size:.9rem;color:#253b3c}
+.ic-row + .ic-row {border-top:1px solid #e7e0d5}
+.ic-row summary {
+  display:grid;
+  grid-template-columns:16px minmax(0,1fr) 9px;
+  align-items:center;
+  gap:10px;
+  min-height:48px;
+  padding:10px 15px;
+  line-height:1.35;
+  cursor:pointer;
+  list-style:none;
+}
 .ic-row summary::-webkit-details-marker {display:none}
-.ic-row summary strong {font-weight:550}
-.ic-row summary span {color:#716b62;flex:1;overflow-wrap:anywhere;font-size:.81rem}
-.ic-row.has-value summary span {color:#2e6a60}
-.ic-row summary::after {content:'⌄';color:#64847b}
-.ic-row summary strong {flex:1}
-.ic-detail {display:grid;gap:7px;padding-bottom:12px}
-.ic-detail textarea {width:100%;font:inherit;border:1px solid #b9c9c3;border-radius:5px;background:#fffdf9;color:inherit;padding:7px;resize:vertical}
-.ic-detail label {display:flex;align-items:center;gap:4px;font-size:.81rem}
-.ic-detail button {justify-self:start}
+.ic-row:last-child:not([open]) summary {border-radius:0 0 9px 9px}
+.ic-row summary:hover,.ic-row[open] {background:#f2f4ec}
+.ic-row[open]:last-child {border-radius:0 0 9px 9px}
+.ic-row summary::after {
+  content:'';
+  justify-self:center;
+  width:6px;
+  height:6px;
+  border:solid #63716b;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+}
+.ic-row[open] summary::after {transform:rotate(225deg)}
+.ic-tick {
+  display:grid;
+  place-items:center;
+  width:15px;
+  height:15px;
+  border:1.3px solid #a8b1a7;
+  border-radius:50%;
+}
+.ic-row.has-value .ic-tick {background:#3f766a;border-color:#3f766a}
+.ic-row.has-value .ic-tick::before {
+  content:'';
+  width:6px;
+  height:3px;
+  border:solid white;
+  border-width:0 0 1.5px 1.5px;
+  transform:translateY(-1px) rotate(-45deg);
+}
+.ic-row-copy {display:grid;gap:3px;overflow-wrap:anywhere}
+.ic-row-copy strong {font-weight:570}
+.ic-value {color:#53665f;font-size:.84rem;line-height:1.42}
+.ic-row:not(.has-value) .ic-value {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.ic-detail {display:grid;gap:8px;padding:0 14px 13px 41px}
+.ic-detail textarea {
+  width:100%;
+  min-height:56px;
+  padding:8px 10px;
+  border:1px solid #b4c4bb;
+  border-radius:6px;
+  background:#fffcf8;
+  color:inherit;
+  font:inherit;
+  line-height:1.45;
+  resize:vertical;
+}
+.ic-detail label {display:flex;align-items:center;gap:6px;min-height:34px;font-size:.84rem}
+.ic-detail input {margin:0;accent-color:#3f766a}
+.ic-detail .bc-source {justify-self:start;display:inline-flex;align-items:center;padding:4px 8px;border:1px solid #c1d1c7}
+.ic-row summary:focus-visible {outline:2px solid #25758a;outline-offset:-3px}
+@media(max-width:400px) {
+  .ic-group-heading,.ic-row summary {padding-inline:10px}
+  .ic-detail {padding-left:10px;padding-right:10px}
+  .ic-detail .bc-source,.ic-detail label {min-height:44px}
+}

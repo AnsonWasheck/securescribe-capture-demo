@@ -4,7 +4,9 @@
 
 Start with **Maya Rivera → Start intake** to document an admission. Choose **Evan Brooks → Document care** to reassess a patient with a saved baseline. Both encounters show the patient card above the recording and transcript. The right panel holds the intake requirements or the patient's baseline comparison.
 
-Choose **Yes**, then **Start recording**, to run a silent, scripted conversation. The waveform rises and falls with the dialogue. **Skip to end** completes the conversation. Open **Full transcript** to edit the words. Choosing **No** at the recording prompt opens manual documentation.
+Maya’s intake asks whether she consents to recording. Her choice is saved in this browser tab. **Yes** opens silent capture with the Remotion waveform from the SecureScribe homepage. **No** opens manual documentation. Later visits use the stored choice. Evan and Nina’s sample charts already include recording consent.
+
+In capture, choose **Start recording** to begin the scripted conversation. **Skip to end** completes it. Open **Full transcript** to edit the words. The intake checklist groups its 38 requirements into five sections, each with a completion count.
 
 Save Maya's completed intake to establish her baseline. The next **Document care** visit compares new observations with that baseline. In a reassessment, hover over a captured finding to see its source or select it to edit the transcript.
 

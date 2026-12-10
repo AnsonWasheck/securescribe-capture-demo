@@ -30,13 +30,24 @@ export function intakeDialogue() {
 export function createIntakeChecklist(root, chart, turns, select, preview, onChange) {
   const draft=Intake.restoreDraft(chart.intakeDraft || chart.entries.find(e=>e.id==='capture-intake')?.captureIntakeDraft);
   const fieldRows=[];
-  const count=document.createElement('p');
-  count.className='ic-count';
-  root.querySelector('header').after(count);
+  const groups=[];
+  const progress=document.createElement('div');
+  progress.className='ic-progress';
+  progress.innerHTML='<p class="ic-count"></p><progress aria-label="Intake requirements documented"></progress>';
+  const count=progress.querySelector('.ic-count');
+  const meter=progress.querySelector('progress');
+  meter.max=Intake.fields.length;
+  root.querySelector('header').after(progress);
   const values={};
   function refreshCount() {
-    const total=Object.values(values).filter(value=>value.trim()).length;
-    count.textContent=total+' of '+Intake.fields.length+' documented';
+    let total=0;
+    for (const {fields, counter} of groups) {
+      const filled=fields.filter(([key])=>values[key]).length;
+      counter.textContent=filled+' / '+fields.length;
+      total+=filled;
+    }
+    meter.value=total;
+    count.textContent=total+' of '+meter.max+' documented';
   }
   function renderRow(row) {
     const {key,label,button,input,status,track,source}=row;
@@ -50,16 +61,23 @@ export function createIntakeChecklist(root, chart, turns, select, preview, onCha
   }
   for (const [title,fields] of Intake.sections) {
     const section=document.createElement('section');
-    section.className='bc-group';
+    section.className='ic-group';
+    const groupHeading=document.createElement('div');
+    groupHeading.className='ic-group-heading';
     const heading=document.createElement('h3');
     heading.textContent=title;
-    section.append(heading);
+    const counter=document.createElement('span');
+    counter.className='ic-group-count';
+    counter.title='Documented items in this section';
+    groupHeading.append(heading,counter);
+    section.append(groupHeading);
+    groups.push({fields,counter});
     for (const [key,label] of fields) {
       const source=turns.find(turn=>turn.fields.includes(key));
       const details=document.createElement('details');
       details.className='ic-row';
       details.dataset.intakeRow=key;
-      details.innerHTML='<summary><strong></strong><span></span></summary><div class="ic-detail"><textarea rows="2" maxlength="600"></textarea><button type="button" class="bc-source" hidden>Show transcript source</button></div>';
+      details.innerHTML='<summary><span class="ic-tick" aria-hidden="true"></span><span class="ic-row-copy"><strong></strong><span class="ic-value"></span></span></summary><div class="ic-detail"><textarea rows="2" maxlength="600"></textarea><button type="button" class="bc-source" hidden>Show transcript source</button></div>';
       const drawer=details.lastElementChild;
       details.querySelector('strong').textContent=label;
       const input=details.querySelector('textarea');
@@ -75,7 +93,7 @@ export function createIntakeChecklist(root, chart, turns, select, preview, onCha
         check.append(track,document.createTextNode(' Track in personalized baseline'));
         drawer.append(check);
       }
-      const row={root:details,input,button,status:details.querySelector('summary span'),track,key,label,source};
+      const row={root:details,input,button,status:details.querySelector('.ic-value'),track,key,label,source};
       input.addEventListener('input',()=>{
         draft.values[key]=input.value;
         renderRow(row); refreshCount(); onChange();

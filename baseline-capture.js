@@ -103,7 +103,7 @@ const completed = new Set(resume?.completedTurns || []);
 const lines = new Set();
 const playbackSpeed = 1.6;
 const elapsedMs = () => clock + (startedAt===null ? 0 : (performance.now()-startedAt)*playbackSpeed);
-const wave = createSilentWave(turns,elapsedMs);
+const wave = createSilentWave(() => elapsedMs() / playbackSpeed);
 find('.capture-signal').append(wave);
 
 // Word boundaries drive text updates. The recent pane holds one spoken turn and

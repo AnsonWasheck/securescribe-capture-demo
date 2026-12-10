@@ -1,14 +1,15 @@
-<main class="consent-screen" id="consent-screen" aria-labelledby="consent-question">
+<main hidden class="consent-screen" id="consent-screen" aria-labelledby="consent-question">
   <header class="consent-nav">
     <a data-consent-worklist href="./">
       <img src="./assets/securescribe.svg" width="32" height="20" alt="">
       <span>SecureScribe<small>← Back to worklist</small></span>
     </a>
-    <span class="consent-encounter-title">Baseline reassessment</span>
+    <span class="consent-encounter-title">Admission intake</span>
   </header>
   <section class="consent-options">
     <p id="consent-patient"></p>
     <h1 id="consent-question">Does the patient consent to being recorded?</h1>
+    <p class="consent-scope">This choice is saved for future visits in this demo.</p>
     <div class="consent-choices">
       <button type="button" disabled id="consent-yes" aria-label="Yes" class="consent-choice" aria-describedby="consent-yes-help">
         <span class="consent-orb consent-allow">

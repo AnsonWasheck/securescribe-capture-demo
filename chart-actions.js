@@ -4,13 +4,6 @@
   const chart = new URL('./', location.href);
   chart.searchParams.set('patient', patient.id);
   const actions = document.querySelector('.chart-actions');
-  const composer = new URL('./documentation.html', location.href);
-  composer.searchParams.set('patient', patient.id);
-  if (window.demoCaptureScenario === 'intake') {
-    composer.searchParams.set('mode','manual');
-    actions.querySelector('[data-compose]').addEventListener('click', window.prepareManualIntake);
-  }
-  actions.querySelector('[data-compose]').href = composer;
   actions.querySelector('[data-save]').addEventListener('click', () => {
     const sample = window.getCaptureSnapshot?.();
     const status = actions.querySelector('[role=status]');

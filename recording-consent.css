@@ -65,6 +65,7 @@ body { margin: 0; background: #f1ece7; }
   line-height: 1.1;
   text-wrap: balance;
 }
+.consent-scope { margin: 12px 0 0; color: #695f54; font-size: .95rem; }
 .consent-choices { display: flex; justify-content: center; gap: clamp(20px, 5vw, 76px); margin-top: clamp(26px, 5vh, 48px); }
 .consent-choice {
   display: grid;

@@ -23,7 +23,7 @@ const intakePanel = byId("intake-panel");
 
 let state = store.read(patientId);
 if (Intake.needed(state) && !params.has('correct') && !params.has('followUp') &&
-    params.get('mode') !== 'manual' && !state.draft?.text && (!state.intakeDraft || state.intakeDraft.capture)) {
+    params.get('mode') !== 'manual' && (state.recordingConsent === null || (!state.draft?.text && (!state.intakeDraft || state.intakeDraft.capture)))) {
   location.replace('./capture.html?' + new URLSearchParams({patient:patientId, scenario:'intake'}));
 }
 let followUpTo = engine.openFollowUps(state.entries).find(task => task.entryId === params.get("followUp"))?.entryId ?? null;

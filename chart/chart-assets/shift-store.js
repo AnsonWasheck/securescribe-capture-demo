@@ -67,7 +67,7 @@
     const runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
     return seedExamples({ runId });
   }
-  const initial = !previous.runId || navigationType === "reload" || restoredSession || copiedTab ? freshRecords() : seedExamples(previous);
+  const initial = !previous.runId || restoredSession || copiedTab ? freshRecords() : seedExamples(previous);
   if (initial !== previous && !storeRecords(initial)) memoryFallback = initial;
   const documentRunId = initial.runId;
 
@@ -78,6 +78,7 @@
       draft: saved?.draft ?? null,
       intakeDraft: saved?.intakeDraft ?? null,
       intake: saved?.intake ?? null,
+      recordingConsent: typeof saved?.recordingConsent === "boolean" ? saved.recordingConsent : null,
       snapshotItems: Array.isArray(saved?.snapshotItems) ? saved.snapshotItems : [],
       personalized: Array.isArray(saved?.personalized) ? saved.personalized : [],
       followUpDrafts: drafts(saved?.followUpDrafts),
@@ -153,7 +154,7 @@
     if (!engine) return existing;
     const charts = [
       {
-        id: "SS-1086",
+        id: "SS-1086", recordingConsent: true,
         baseline: { orientation: "Alert and oriented ×4", behavior: "Calm and cooperative", mood: "Anxious", anxiety: "4/10" },
         personalized: [{ id: "cognition", label: "Cognition and processing speed", value: "Takes extra time to process multi-step questions.", aliases: ["Cognition", "Processing speed"] }],
         notes: [
@@ -162,7 +163,7 @@
         ],
       },
       {
-        id: "SS-1123",
+        id: "SS-1123", recordingConsent: true,
         baseline: { orientation: "Alert and oriented ×4", behavior: "Engaged and cooperative", mood: "Hopeful", anxiety: "2/10" },
         personalized: [{ id: "evening-routine", label: "Evening routine", value: "Reads before bed and prefers to keep her book within reach.", aliases: ["Bedtime routine"] }],
         notes: [
@@ -181,7 +182,7 @@
         text, time, date, narrative: [text], source: "Sample chart",
       }));
       if (seeded === existing) seeded = { ...existing };
-      seeded[chart.id] = patientState({ entries: [baseline, ...notes], personalized: chart.personalized });
+      seeded[chart.id] = patientState({ entries: [baseline, ...notes], personalized: chart.personalized, recordingConsent: chart.recordingConsent });
     }
     return seeded;
   }
@@ -202,16 +203,16 @@
 
   if (navigation?.currentEntry) {
     const screens = ["./", "./index.html", "./documentation.html", "./handoff.html", "./capture.html"].map(path => new URL(path, location.href).pathname);
-    let leavingForDemo = false;
+    let leavingDemo = false;
     function trackNavigation(event) {
       if (event.destination.sameDocument || event.signal.aborted) return;
       const target = new URL(event.destination.url);
-      leavingForDemo = event.navigationType !== "reload" && target.origin === location.origin && screens.includes(target.pathname);
-      if (leavingForDemo) {
+      leavingDemo = target.origin !== location.origin || !screens.includes(target.pathname);
+      if (!leavingDemo) {
         try {
           if (event.navigationType === "traverse") sessionStorage.setItem(traversalKey, event.destination.key);
           // Back can run before the next document has even installed its navigation listeners.
-          else sessionStorage.setItem(departingKey, navigation.currentEntry.key);
+          else if (event.navigationType !== "reload") sessionStorage.setItem(departingKey, navigation.currentEntry.key);
         } catch { /* Temporary storage unavailable. */ }
       }
     }
@@ -221,10 +222,11 @@
       delete window.pendingChartNavigation;
     }
     globalThis.addEventListener("pagehide", () => {
-      if (!leavingForDemo && records().runId === documentRunId) {
+      // Toolbar refresh can fire pagehide without a preceding navigate event.
+      if (leavingDemo && records().runId === documentRunId) {
         try { sessionStorage.removeItem(key); } catch { /* Temporary storage unavailable. */ }
       }
-      leavingForDemo = false;
+      leavingDemo = false;
     });
   }
   globalThis.addEventListener?.("pageshow", event => {
@@ -238,7 +240,7 @@
   // A history entry can outlive the run whose forms and dialogs it displayed.
   const historyRun = globalThis.history?.state?.secureScribeRun;
   const staleHistory = navigationType === "back_forward" && historyRun !== documentRunId;
-  if (staleHistory || (navigationType === "reload" && location.href !== new URL(firstIntake, location.href).href)) {
+  if (staleHistory) {
     openFirstIntake();
   } else if (globalThis.history?.replaceState) {
     history.replaceState({ ...history.state, secureScribeRun: documentRunId }, "");

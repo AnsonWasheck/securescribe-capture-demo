@@ -10,13 +10,22 @@ const status = document.getElementById('consent-status');
 document.getElementById('consent-patient').textContent = patient.name + ' · Room ' + patient.room;
 gate.querySelector('[data-consent-worklist]').href = './?patient=' + encodeURIComponent(patient.id);
 const scenario = window.demoCaptureScenario;
+const chart = store.read(patient.id);
+const resumeManualIntake = scenario === 'intake' && chart.draft?.text && !chart.intakeDraft?.capture;
 const encounterTitle = scenario === 'intake' ? 'Admission intake' : 'Baseline reassessment';
 gate.querySelector('.consent-encounter-title').textContent = encounterTitle;
-no.addEventListener('click', () => {
+function openManual() {
   window.prepareManualIntake();
-  location.assign(store.documentLink(patient.id, {mode: 'manual'}));
-});
-no.disabled = false;
+  location.replace(store.documentLink(patient.id, {mode: 'manual'}));
+}
+
+function saveChoice(allowed) {
+  if (!store.write(patient.id, {recordingConsent: allowed}) && allowed) {
+    status.textContent = 'Could not save the recording choice in this browser.';
+    return;
+  }
+  if (allowed && !resumeManualIntake) openCapture(); else openManual();
+}
 
 function loadCaptureStyles() {
   return new Promise((resolve, reject) => {
@@ -50,13 +59,29 @@ async function openCapture() {
     const entryFocus = workspace.querySelector('[data-view="full"] [data-capture-editor]') || document.getElementById('capture-title');
     entryFocus?.focus({preventScroll: true});
   } catch {
-    status.textContent = 'Audio capture could not open. Try again or choose manual documentation.';
+    gate.hidden = false;
+    gate.querySelector('.consent-choices').hidden = true;
+    gate.querySelector('.consent-scope').hidden = true;
+    document.getElementById('consent-question').textContent = 'Capture could not open';
+    status.textContent = 'Return to the worklist and try again.';
   } finally {
     yes.disabled = false;
     gate.removeAttribute('aria-busy');
   }
 }
-yes.addEventListener('click', openCapture);
-yes.disabled = false;
-// Opening an existing note is a correction. A missing note starts a new encounter.
-if (query.get('scenario') === scenario && window.readDemoCapture(scenario)) openCapture();
+yes.addEventListener('click', () => saveChoice(true));
+no.addEventListener('click', () => saveChoice(false));
+
+const correction = query.get('scenario') === scenario && window.readDemoCapture(scenario);
+if (correction || (chart.recordingConsent === true && !resumeManualIntake)) {
+  // Corrections open the already-completed transcript and cannot record again.
+  openCapture();
+} else if (scenario === 'intake' && !chart.intake && chart.recordingConsent === null) {
+  document.title = 'Recording consent · SecureScribe';
+  if (resumeManualIntake) document.getElementById('consent-yes-help').textContent = 'Continue intake draft';
+  gate.hidden = false;
+  yes.disabled = false;
+  no.disabled = false;
+} else {
+  openManual();
+}
