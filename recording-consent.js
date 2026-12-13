@@ -1,3 +1,4 @@
+import {context, prepareManualIntake} from './hero-assets/chart-capture.js';
 const store = window.ShiftStore;
 const query = new URLSearchParams(location.search);
 const patient = store.getPatient(query.get('patient'));
@@ -9,14 +10,14 @@ const status = document.getElementById('consent-status');
 
 document.getElementById('consent-patient').textContent = patient.name + ' · Room ' + patient.room;
 gate.querySelector('[data-consent-worklist]').href = './?patient=' + encodeURIComponent(patient.id);
-const scenario = window.demoCaptureScenario;
+const {scenario, correction, followUp} = context;
 const chart = store.read(patient.id);
 const resumeManualIntake = scenario === 'intake' && chart.draft?.text && !chart.intakeDraft?.capture;
 const encounterTitle = scenario === 'intake' ? 'Admission intake' : 'Baseline reassessment';
 gate.querySelector('.consent-encounter-title').textContent = encounterTitle;
 function openManual() {
-  window.prepareManualIntake();
-  location.replace(store.documentLink(patient.id, {mode: 'manual'}));
+  prepareManualIntake();
+  location.replace(store.documentLink(patient.id, {mode:'manual', followUp}));
 }
 
 function saveChoice(allowed) {
@@ -56,7 +57,7 @@ async function openCapture() {
     workspace.hidden = false;
     gate.hidden = true;
     document.title = encounterTitle + ' · SecureScribe';
-    const entryFocus = workspace.querySelector('[data-view="full"] [data-capture-editor]') || document.getElementById('capture-title');
+    const entryFocus = workspace.querySelector('.note-review:not([hidden]) h2') || workspace.querySelector('[data-view="full"] [data-capture-editor]') || document.getElementById('capture-title');
     entryFocus?.focus({preventScroll: true});
   } catch {
     gate.hidden = false;
@@ -72,8 +73,9 @@ async function openCapture() {
 yes.addEventListener('click', () => saveChoice(true));
 no.addEventListener('click', () => saveChoice(false));
 
-const correction = query.get('scenario') === scenario && window.readDemoCapture(scenario);
-if (correction || (chart.recordingConsent === true && !resumeManualIntake)) {
+if (context.invalid) {
+  location.replace('./?patient=' + patient.id);
+} else if (correction || (chart.recordingConsent === true && !resumeManualIntake)) {
   // Corrections open the already-completed transcript and cannot record again.
   openCapture();
 } else if (scenario === 'intake' && !chart.intake && chart.recordingConsent === null) {

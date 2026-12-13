@@ -9,13 +9,10 @@ export async function buildHeroCapture(outDir) {
   const [actions, gate, gateStyles] = await Promise.all(
     ['chart-actions.html','recording-consent.html','recording-consent.css'].map(name => readFile(source(name),'utf8'))
   );
-  const consentScripts = await Promise.all(
-    ['chart-capture.js','chart-actions.js','recording-consent.js'].map(name => readFile(source(name),'utf8'))
-  );
   await Promise.all([
     writeFile(join(assets,'screen.css'),styles.join('\n')),
-    writeFile(join(outDir,'recording-consent.js'),consentScripts.join('\n')),
-    ...['baseline-capture.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js','remotion-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
+    copyFile(source('recording-consent.js'),join(outDir,'recording-consent.js')),
+    ...['chart-capture.js','chart-actions.js','encounter.js','baseline-capture.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js','remotion-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
   ]);
   await writeFile(join(outDir,'capture.html'),`<!doctype html>
 <html lang="en"><head>
@@ -30,6 +27,7 @@ ${gate}
 <main class="display" aria-label="Encounter capture workspace"><div id="preview-root"></div></main>
 ${actions}
 </div>
+<script defer src="./chart-assets/recognition.js"></script>
 <script defer src="./chart-assets/engine.js"></script>
 <script defer src="./chart-assets/shift-store.js"></script>
 <script defer src="./chart-assets/intake.js"></script>

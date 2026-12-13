@@ -17,10 +17,11 @@
         <img src="./assets/securescribe.svg" alt="" width="32" height="19">
         <span class="brand-name">SecureScribe</span>
       </a>
+      <span class="demo-label">Simulation · Fictional patients only</span>
       <nav class="topnav" aria-label="Workspace">
-        <a id="overview-link" href="./">At a glance</a>
+        <a id="overview-link" href="./">Back to worklist</a>
         <a id="documentation-nav" href="documentation.html" aria-current="page">Documentation</a>
-        <a id="handoff-link" href="handoff.html" hidden>Review &amp; handoff</a>
+        <a id="handoff-link" href="handoff.html">Review &amp; handoff</a>
       </nav>
     </header>
 
@@ -44,14 +45,20 @@
           <form id="compose-form" autocomplete="off">
             <p class="correction-context" id="correction-context" hidden></p>
             <p class="follow-up-context" id="follow-up-context" hidden></p>
+            <div class="manual-samples" id="manual-samples" hidden>
+              <span>Try a sample</span>
+              <button class="button secondary small" type="button" id="type-sample-note">Shift update</button>
+              <button class="button secondary small" type="button" id="sample-refusal">Medication refusal</button>
+            </div>
             <label class="sr-only" for="update-note">Clinical note</label>
             <div class="note-field">
               <textarea id="update-note" class="note-input" maxlength="4000" required></textarea>
               <div id="source-preview" aria-hidden="true" hidden></div>
             </div>
-            <div class="composer-meta"><span id="note-length" class="note-length"></span><button type="button" class="button text-button small" id="type-sample-note" hidden>Type sample note</button><p id="draft-status" class="draft-status" role="status"></p></div>
+            <div class="composer-meta"><span id="note-length" class="note-length"></span><p id="draft-status" class="draft-status" role="status"></p></div>
+            <div class="found-in-note" id="found-in-note" hidden></div>
             <div class="sheet-footer composer-actions">
-              <details class="event-time-details"><summary>Date &amp; time</summary><div class="event-fields" role="group" aria-label="Event date and time">
+              <details class="event-time-details"><summary id="date-summary">Date &amp; time</summary><div class="event-fields" role="group" aria-label="Event date and time">
                 <label class="field-label" for="event-date"><span>Event date</span><input id="event-date" type="date" required></label>
                 <label class="field-label" for="event-time"><span>Event time</span><input id="event-time" type="time" required></label>
               </div></details>
@@ -85,5 +92,6 @@
   <dialog id="workspace-dialog" class="dialog" aria-labelledby="dialog-title">
     <div id="dialog-content"></div>
   </dialog>
-<script defer src="./chart-assets/sample-capture.js"></script><script defer src="./chart-assets/engine.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/intake.js"></script><script defer src="./chart-assets/patient-context.js"></script><script defer src="./chart-assets/documentation.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
+<script defer src="./chart-assets/engine.js"></script>
+<script defer src="./chart-assets/recognition.js"></script><script defer src="./chart-assets/shift-store.js"></script><script defer src="./chart-assets/intake.js"></script><script defer src="./chart-assets/patient-context.js"></script><script defer src="./chart-assets/documentation.js"></script><script defer src="./chart-assets/walkthrough.js"></script></body>
 </html>

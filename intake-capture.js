@@ -28,7 +28,7 @@ export function intakeDialogue() {
 }
 
 export function createIntakeChecklist(root, chart, turns, select, preview, onChange) {
-  const draft=Intake.restoreDraft(chart.intakeDraft || chart.entries.find(e=>e.id==='capture-intake')?.captureIntakeDraft);
+  const draft=Intake.restoreDraft(chart.intakeDraft || chart.entries.find(e=>e.id===chart.intake?.entryId)?.captureIntakeDraft);
   const fieldRows=[];
   const groups=[];
   const progress=document.createElement('div');
@@ -121,7 +121,7 @@ export function createIntakeChecklist(root, chart, turns, select, preview, onCha
       for (const row of fieldRows) {
         const turn=row.source;
         row.hasSource=completed.has(turn.id) && lines.has(turn.speaker+': '+turn.text);
-        row.match=labeled[row.key] ?? (row.hasSource ? Intake.exampleValues[row.label] : '');
+        row.match=row.hasSource ? Intake.exampleValues[row.label] : (labeled[row.key] || '');
         renderRow(row);
       }
       refreshCount();

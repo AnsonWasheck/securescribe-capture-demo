@@ -10,7 +10,15 @@
   const form = byId("snapshot-form");
   const compact = matchMedia("(max-width: 960px)");
   const firstName = selected.name.split(" ")[0];
-  message.placeholder = "need help with info on " + firstName.toLowerCase() + "?";
+  const prompts = byId("quill-prompts");
+  const examples = byId("quill-examples");
+  const dock = toggle.closest(".quill-dock");
+  const questions = {
+    coping: "What helps when " + firstName + " feels overwhelmed?",
+    contact: "Who should we contact?",
+    add: "Add to snapshot: " + demoPin(selected.id),
+  };
+  prompts.querySelector('[data-prompt="coping"]').textContent = "What helps " + firstName + "?";
   let review = null;
 
   function element(tag, className, text) {
@@ -20,23 +28,45 @@
     return node;
   }
 
+  function showPrompts(show) {
+    prompts.hidden = !show;
+    scroller.hidden = show;
+    examples.setAttribute("aria-expanded", String(show));
+    examples.textContent = show && history.childElementCount ? "Back to chat" : "Sample prompts";
+    examples.disabled = !history.childElementCount;
+  }
+
   function setOpen(open) {
     panel.hidden = !open;
+    if (open) showPrompts(!history.childElementCount);
     toggle.setAttribute("aria-expanded", String(open));
-    const label = open ? "Hide Quill conversation" : "Show Quill conversation";
+    const label = open ? "Hide Quill conversation" : "Ask Quill";
     toggle.setAttribute("aria-label", label);
     toggle.title = label;
   }
 
   toggle.addEventListener("click", () => {
-    if (history.childElementCount) setOpen(panel.hidden);
-    message.focus();
+    setOpen(panel.hidden);
+    if (!panel.hidden) message.focus();
+  });
+  message.addEventListener("focus", () => { if (panel.hidden) setOpen(true); });
+  message.addEventListener("click", () => { if (panel.hidden) setOpen(true); });
+  examples.addEventListener("click", () => showPrompts(prompts.hidden));
+  prompts.addEventListener("click", event => {
+    const text = questions[event.target.dataset.prompt];
+    if (!text) return;
+    const pending = message.value;
+    send(text);
+    message.value = pending;
+  });
+  document.addEventListener("pointerdown", event => {
+    if (!panel.hidden && !dock.contains(event.target) && !review) setOpen(false);
   });
   byId("quill-hide").addEventListener("click", () => {
     setOpen(false);
     toggle.focus();
   });
-  toggle.closest(".quill-dock").addEventListener("keydown", event => {
+  dock.addEventListener("keydown", event => {
     if (event.key === "Escape" && !panel.hidden) {
       setOpen(false);
       toggle.focus();
@@ -115,10 +145,11 @@
         reply.append(element("p", "", "Here’s what I found in " + firstName + "’s snapshot."));
         showHits(reply, hits);
       } else {
-        reply.append(element("p", "", "I couldn’t find that in " + firstName + "’s snapshot. Try another term or tell me what to add."));
+        reply.append(element("p", "", "I couldn’t find that in " + firstName + "’s snapshot. Try another term or select a sample prompt."));
       }
     }
     history.append(user, reply);
+    showPrompts(false);
     // Keep the start of this answer visible even when all three excerpts are long.
     scroller.scrollTop += user.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 5;
   }

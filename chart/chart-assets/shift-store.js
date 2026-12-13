@@ -1,13 +1,10 @@
 (() => {
   "use strict";
 
-  const key = "securescribe-brown-chart-v1";
-  for (const previousKey of ["securescribe-demo-v1", "securescribe-shift-v2"]) {
-    try { globalThis.localStorage?.removeItem(previousKey); } catch { /* Browser storage may be disabled. */ }
-  }
+  const key = "securescribe-demo-v2-session";
   const patients = Object.freeze([
-    Object.freeze({ id: "SS-1042", name: "Maya Rivera", room: "201A", unit: "Behavioral health" }),
     Object.freeze({ id: "SS-1086", name: "Evan Brooks", room: "203B", unit: "Behavioral health" }),
+    Object.freeze({ id: "SS-1042", name: "Maya Rivera", room: "201A", unit: "Behavioral health" }),
     Object.freeze({ id: "SS-1123", name: "Nina Patel", room: "207A", unit: "Behavioral health" }),
   ]);
 
@@ -15,10 +12,19 @@
     return patients.find((patient) => patient.id === id) ?? patients[0];
   }
 
-  function today() {
+  function localDate() {
     const now = new Date();
     const pad = (part) => String(part).padStart(2, "0");
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  }
+
+  // The shift advances only at scripted milestones, never with the presenter's wall clock.
+  function today() { return records().shiftDate || localDate(); }
+  function now() { return new Date(today() + "T" + (records().shiftTime || "06:45") + ":00"); }
+  function advanceTo(time) {
+    const current = records();
+    if (current.runId !== documentRunId || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) || time <= current.shiftTime) return;
+    storeRecords({...current, shiftTime: time});
   }
 
   let memoryFallback = null;
@@ -44,8 +50,8 @@
 
   const navigationType = globalThis.performance?.getEntriesByType?.("navigation")[0]?.type;
   const navigation = globalThis.navigation;
-  const traversalKey = "securescribe-brown-history-entry";
-  const departingKey = "securescribe-brown-departing-entry";
+  const traversalKey = "securescribe-demo-v2-history-entry";
+  const departingKey = "securescribe-demo-v2-departing-entry";
   function consumeTraversal() {
     if (!navigation?.currentEntry) return true;
     try {
@@ -65,9 +71,11 @@
   const copiedTab = navigationType === "navigate" && globalThis.opener && history.length === 1;
   function freshRecords() {
     const runId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
-    return seedExamples({ runId });
+    return seedExamples({ runId, shiftTime: "06:45", shiftDate: localDate() });
   }
-  const seeded = !previous.runId || restoredSession || copiedTab ? freshRecords() : seedExamples(previous);
+  // The unparameterized, shared URL is a new tour. Internal chart links include the patient.
+  const sharedStart = navigationType === "navigate" && /\/(index\.html)?$/.test(location.pathname) && !location.search;
+  const seeded = !previous.runId || restoredSession || copiedTab || sharedStart ? freshRecords() : seedExamples(previous);
   // A reload on any demo screen also retires conversations in cached worklists.
   const initial = navigationType === "reload"
     ? { ...seeded, chatRevision: (seeded.chatRevision ?? 0) + 1 }
@@ -86,6 +94,7 @@
       recordingConsent: typeof saved?.recordingConsent === "boolean" ? saved.recordingConsent : null,
       snapshotItems: Array.isArray(saved?.snapshotItems) ? saved.snapshotItems : [],
       personalized: Array.isArray(saved?.personalized) ? saved.personalized : [],
+      captures: drafts(saved?.captures),
       followUpDrafts: drafts(saved?.followUpDrafts),
       correctionDrafts: drafts(saved?.correctionDrafts),
       handoff: saved?.handoff ?? null,
@@ -140,10 +149,49 @@
     return candidates.sort((a, b) => b.updatedAt - a.updatedAt)[0] ?? null;
   }
 
+  function captureLink(id, params = {}) {
+    return "capture.html?" + new URLSearchParams({patient: id, ...params});
+  }
+  function activeDraft(id) {
+    const state = read(id);
+    const manual = resumableDraft(id);
+    const options = [];
+    if (manual) options.push({...manual, href:documentLink(id,{ ...manual.params,mode:"manual" })});
+    if (!state.intake && (state.intakeDraft || state.draft) && !manual) {
+      options.push({label:"Resume intake", href:state.intakeDraft?.capture
+        ? captureLink(id,{scenario:"intake"}) : documentLink(id,{mode:"manual",resume:"1"}), updatedAt:0});
+    }
+    for (const draft of Object.values(state.captures)) {
+      if (draft.correct && !state.entries.some(e => e.id === draft.correct)) continue;
+      if (!draft.correct && draft.followUp && !globalThis.SecureScribeEngine.openFollowUps(state.entries).some(f => f.entryId === draft.followUp)) continue;
+      const params = draft.correct ? {correct:draft.correct} : draft.followUp ? {followUp:draft.followUp} : {};
+      options.push({label:draft.review?.open ? "Resume review" : draft.correct ? "Resume correction" : draft.scenario === "intake" ? "Resume intake" : "Resume reassessment",
+        href:captureLink(id,params), updatedAt:Date.parse(draft.updatedAt)});
+    }
+    return options.sort((a,b) => b.updatedAt - a.updatedAt)[0] || null;
+  }
+
+  function actionLink(id, entryId) {
+    const state = read(id);
+    if (!entryId) {
+      const resume = activeDraft(id);
+      if (resume) return resume.href;
+      if (globalThis.Intake.needed(state)) return state.recordingConsent === false
+        ? documentLink(id,{mode:"manual"}) : captureLink(id,{scenario:"intake"});
+    }
+    const params = entryId ? {followUp:entryId} : {};
+    const task = state.entries.find(entry => entry.id === entryId);
+    if (!state.recordingConsent || state.followUpDrafts[entryId] || (task && task.followUp?.key !== "anxiety")) {
+      return documentLink(id,{...params, mode:"manual"});
+    }
+    if (entryId && !state.captures[entryId]) params.play = "1";
+    return captureLink(id,params);
+  }
+
   function clearTimeline(id) {
     const current = read(id);
     return write(id, { entries: current.entries.filter(entry => entry.kind === "starting"),
-      followUpDrafts: {}, correctionDrafts: {}, handoff: null,
+      captures: {}, followUpDrafts: {}, correctionDrafts: {}, handoff: null,
       timelineCleared: true,
       timelineBackup: [...(current.timelineBackup || []), ...current.entries.filter(entry => entry.kind !== "starting")] });
   }
@@ -163,8 +211,7 @@
         baseline: { orientation: "Alert and oriented ×4", behavior: "Calm and cooperative", mood: "Anxious", anxiety: "4/10" },
         personalized: [{ id: "cognition", label: "Cognition and processing speed", value: "Takes extra time to process multi-step questions.", aliases: ["Cognition", "Processing speed"] }],
         notes: [
-          ["00:10", "Patient asked to review the day's plan in writing. Written outline provided. He asked to revisit the plan after he had time to read it."],
-          ["00:25", "Patient returned for a one-to-one check-in and identified headphones and a quiet space as helpful when the unit is busy."],
+          ["06:15", "Evan requested a written outline of the morning plan. Anxiety reassessment planned for 6:45 AM."],
         ],
       },
       {
@@ -172,20 +219,23 @@
         baseline: { orientation: "Alert and oriented ×4", behavior: "Engaged and cooperative", mood: "Hopeful", anxiety: "2/10" },
         personalized: [{ id: "evening-routine", label: "Evening routine", value: "Reads before bed and prefers to keep her book within reach.", aliases: ["Bedtime routine"] }],
         notes: [
-          ["00:05", "Nina requested a mystery novel and described reading before bed as part of her usual routine."],
-          ["00:15", "Nina wrote down questions for rounds and asked to keep her notebook at the bedside."],
+          ["05:55", "Nina requested a mystery novel and described reading before bed as part of her usual routine."],
+          ["06:20", "Nina wrote down questions for rounds and asked to keep her notebook at the bedside."],
         ],
       },
     ];
     let seeded = existing;
-    const date = today();
+    const date = existing.shiftDate;
     for (const chart of charts) {
       if (existing[chart.id]) continue;
-      const baseline = engine.makeStartingEntry(chart.baseline, "00:00", date);
+      const baseline = engine.makeStartingEntry(chart.baseline, "05:45", date);
       baseline.source = "Sample chart";
       const notes = chart.notes.map(([time, text]) => engine.makeUpdateEntry({
         text, time, date, narrative: [text], source: "Sample chart",
       }));
+      if (chart.id === "SS-1086") {
+        notes[0].followUp = {key:"anxiety",dueAt:date + "T06:45",owner:"Assigned nurse"};
+      }
       if (seeded === existing) seeded = { ...existing };
       seeded[chart.id] = patientState({ entries: [baseline, ...notes], personalized: chart.personalized, recordingConsent: chart.recordingConsent });
     }
@@ -198,13 +248,13 @@
     return true;
   }
 
-  const firstIntake = "./?patient=" + patients[0].id;
-  function openFirstIntake() {
+  const firstChart = "./?patient=" + patients[0].id;
+  function openFirstChart() {
     document.documentElement.hidden = true;
-    location.replace(firstIntake);
+    location.replace(firstChart);
   }
 
-  globalThis.ShiftStore = { key, patients, getPatient, read, write, documentLink, today, resumableDraft, clearTimeline, restoreTimeline, resetDemo };
+  globalThis.ShiftStore = { key, patients, getPatient, read, write, documentLink, today, now, advanceTo, activeDraft, actionLink, resumableDraft, clearTimeline, restoreTimeline, resetDemo };
 
   if (navigation?.currentEntry) {
     const screens = ["./", "./index.html", "./documentation.html", "./handoff.html", "./capture.html"].map(path => new URL(path, location.href).pathname);
@@ -244,7 +294,7 @@
     const current = records();
     if (current.runId !== documentRunId) {
       event.stopImmediatePropagation();
-      openFirstIntake();
+      openFirstChart();
     } else if ((current.chatRevision ?? 0) !== chatRevision) {
       chatRevision = current.chatRevision ?? 0;
       chat?.reset();
@@ -252,11 +302,11 @@
   });
 
   // A history entry can outlive the run whose forms and dialogs it displayed.
-  const historyRun = globalThis.history?.state?.secureScribeRun;
+  const historyRun = globalThis.history?.state?.secureScribeV2Run;
   const staleHistory = navigationType === "back_forward" && historyRun !== documentRunId;
   if (staleHistory) {
-    openFirstIntake();
+    openFirstChart();
   } else if (globalThis.history?.replaceState) {
-    history.replaceState({ ...history.state, secureScribeRun: documentRunId }, "");
+    history.replaceState({ ...history.state, secureScribeV2Run: documentRunId }, "");
   }
 })();

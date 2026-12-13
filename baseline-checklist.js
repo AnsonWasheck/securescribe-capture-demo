@@ -1,3 +1,5 @@
+import {transcriptFindings} from './encounter.js';
+
 const standard = {anxiety:'Anxiety', orientation:'Orientation', behavior:'Behavior', mood:'Mood'};
 const observationLabels = {cognition:'Processing speed', sleep:'Sleep', 'evening-routine':'Evening routine'};
 
@@ -18,8 +20,8 @@ function describe(key, prior, value) {
   return 'Captured';
 }
 
-export function createChecklist(root, patient, chart, turns, select, preview) {
-  const reference = window.SecureScribeEngine.baselineReference(chart.entries, window.ShiftStore.today(), '09:00');
+export function createChecklist(root, patient, chart, turns, select, time) {
+  const reference = window.SecureScribeEngine.baselineReference(chart.entries, window.ShiftStore.today(), time);
   const priors = new Map((reference?.facts || []).map(fact => [fact.key,fact.value]));
   const criteria = chart.personalized || [];
   const evidenceRows = [];
@@ -40,27 +42,18 @@ export function createChecklist(root, patient, chart, turns, select, preview) {
       before.append(element('strong','',label),element('span','',prior || 'No reference on file'));
       const status = element('span','bc-prior','Not reassessed');
       row.append(before,status);
-      const turn = turns.find(t=>t.findingKey===key);
-      if (turn) {
+      {
         const result = element('div','bc-result');
-        const description = describe(key,prior,turn.findingValue);
-        result.dataset.changed = String(description==='Changed from baseline');
         const button = element('button','bc-source');
         button.type = 'button';
         button.dataset.sourceRow = key;
-        button.setAttribute('aria-label','Show transcript source for '+label+', '+turn.findingValue);
         button.setAttribute('aria-pressed','false');
-        button.title = turn.speaker+': '+turn.text;
-        button.append(element('strong','',turn.findingValue),element('small','',description));
-        row.addEventListener('pointerenter',event=>{
-          if (event.pointerType==='mouse' && !result.hidden) preview(turn.id);
-        });
-        row.addEventListener('pointerleave',()=>preview(null));
-        button.addEventListener('click',()=>select(turn.id));
+        button.append(element('strong'),element('small'));
+        button.addEventListener('click',()=>select(key));
         result.append(button);
         result.hidden = true;
         row.append(result);
-        evidenceRows.push({turn,status,result,button});
+        evidenceRows.push({key,label,prior,status,result,button});
       }
       section.append(row);
     }
@@ -75,17 +68,31 @@ export function createChecklist(root, patient, chart, turns, select, preview) {
   group('Personalized baseline',criteria.map(item=>[item.id,item.label,item.value]),criteria.length?'':'No personalized criteria on file.');
   const extra = turns.filter(t=>t.findingKey && !(t.findingKey in standard) && !criteria.some(item=>item.id===t.findingKey));
   if (extra.length) group('Additional observations',extra.map(t=>[t.findingKey,observationLabels[t.findingKey]||t.findingKey,'']));
+  let findings = new Map();
   return {
-    update(lines, completed) {
-      for (const {turn,status,result} of evidenceRows) {
-        const found = completed.has(turn.id) && lines.has(turn.speaker+': '+turn.text);
-        result.hidden = !found;
-        status.hidden = found;
-        status.textContent = completed.has(turn.id) ? 'Review edited transcript' : 'Not reassessed';
+    update(lines, completed, text) {
+      const parsed = transcriptFindings(text,turns);
+      findings = parsed.findings;
+      for (const {key,label,prior,status,result,button} of evidenceRows) {
+        const finding = findings.get(key);
+        result.hidden = !finding;
+        status.hidden = Boolean(finding);
+        status.textContent = key==='anxiety' && parsed.conflict ? 'Review conflicting ratings' : 'Not reassessed';
+        if (!finding) continue;
+        const description = describe(key,prior,finding.value);
+        result.dataset.changed = String(description==='Changed from baseline');
+        button.setAttribute('aria-label','Show transcript source for '+label+', '+finding.value);
+        button.title = finding.evidence;
+        button.firstChild.textContent = finding.value;
+        button.lastChild.textContent = description;
       }
     },
+    range(key) {
+      const match = findings.get(key);
+      return match && [match.sourceStart,match.sourceEnd];
+    },
     select(id) {
-      for (const {button,turn} of evidenceRows) button.setAttribute('aria-pressed',String(id===turn.id));
+      for (const {button,key} of evidenceRows) button.setAttribute('aria-pressed',String(id===key));
     }
   };
 }

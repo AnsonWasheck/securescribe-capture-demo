@@ -118,7 +118,14 @@ globalThis.Intake = (() => {
     return namedFindings(text, labels).map(item => item.value);
   }
 
-  function suggestions(text, facts) {
+  function suggestions(text, facts, review = globalThis.DemoRecognition?.parse(text)) {
+    const observations = facts?.length ? facts : review?.facts || [];
+    // Copy only explicit wording. A safety statement is never summarized or
+    // interpreted as a negative assessment for other domains.
+    const suicide = (review?.safety || []).filter(line =>
+      /\b(?:suicid\w*|s[./ ]?i)\b/i.test(line) &&
+      !/\b(?:history|historical|previous|prior|past|attempts?|yesterday|last week)\b/i.test(line));
+
     const labeled = new Map();
     for (const line of String(text).split(/\r?\n/)) {
       const match = line.match(/^\s*([^:]+):\s*(.*?)\s*$/);
@@ -131,12 +138,34 @@ globalThis.Intake = (() => {
     return Object.fromEntries(fields.flatMap(([key, label]) => {
       const matches = [label, ...(shortLabels[key] || [])].flatMap(name => labeled.get(name.toLowerCase()) || []);
       const values = [...new Set(matches)];
-      if (objective.has(key) && !values.length) {
-        values.push(...new Set(facts.filter(fact => fact.key === key).map(fact => fact.value)));
+      if (key === "anxiety" && review?.conflict) return [];
+      if (!values.length && key === "si") values.push(...new Set(suicide));
+      if ((objective.has(key) || key === "sleep") && !values.length) {
+        values.push(...new Set(observations.filter(fact => fact.key === key).map(fact => fact.value)));
       }
       // Conflicting or oversized findings are left for manual review.
       return values.length === 1 && values[0].length <= 600 ? [[key, values[0]]] : [];
     }));
+  }
+
+  // Apply the nurse's explicit checklist edits to matching labeled lines only.
+  // Additional narrative is kept intact, and the entry stores the raw source too.
+  function reviewedText(text, overrides) {
+    const remaining = new Map(fields.filter(([key]) => overrides[key]?.trim()));
+    if (!remaining.size) return text;
+    const result = text.split("\n").map(line => {
+      const heading = line.match(/^\s*([^:]+):\s*/);
+      if (!heading) return line;
+      const label = heading[1].trim().toLowerCase();
+      const field = fields.find(([key, name]) =>
+        [name, ...(shortLabels[key] || [])].some(item => item.toLowerCase() === label));
+      if (!field || !remaining.has(field[0])) return line;
+      const [key] = field;
+      remaining.delete(key);
+      return heading[0] + overrides[key].trim();
+    });
+    for (const [key, label] of remaining) result.push(label + ": " + overrides[key].trim());
+    return result.join("\n");
   }
 
   function personalized(values, tracked) {
@@ -144,7 +173,7 @@ globalThis.Intake = (() => {
       .map(([key, label]) => ({ id: key, label, value: values[key].trim(), aliases: shortLabels[key] || [] }));
   }
 
-  const suggestedTracking = { cognition: true, si: true };
+  const suggestedTracking = { cognition: true };
 
   function restoreDraft(saved) {
     const draft = structuredClone(saved || {});
@@ -205,6 +234,6 @@ globalThis.Intake = (() => {
     };
   }
 
-  return { savedPatch, exampleValues, sections, fields, objective, snapshot, personalChoices, namedFindings, namedValues, suggestions, personalized, suggestedTracking,
+  return { savedPatch, reviewedText, exampleValues, sections, fields, objective, snapshot, personalChoices, namedFindings, namedValues, suggestions, personalized, suggestedTracking,
     restoreDraft, draftCriteria, updateDraftCriteria, currentCriteria, needed };
 })();

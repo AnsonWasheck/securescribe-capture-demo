@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const quill = globalThis.QuillBaseline || (typeof require === 'function' ? require('./quill-baseline.js') : null);
+  const quill = globalThis.QuillBaseline;
 
   const startingFields = [
     { key: 'orientation', label: 'Orientation' },
@@ -65,8 +65,8 @@
     },
     {
       id: 'reassessment',
-      label: 'Follow-up anxiety rating',
-      detail: 'The note can include a later rating and when it was reported.',
+      label: 'Patient response',
+      detail: 'Record any patient response observed or reported after the intervention.',
       matches: (fact) => fact.kind === 'response',
     },
   ];
@@ -396,7 +396,7 @@
     const correctedDate = normalizeDate(date ?? existing.date);
     const result = interpret(text, correctedTime, correctedDate, template);
     const [corrected] = result.facts;
-    if (result.facts.length !== 1 || result.unmatched.length || corrected.key !== existing.key ||
+    if (result.facts.length !== 1 || result.conflict || result.safety.length || corrected.key !== existing.key ||
       corrected.time !== correctedTime || corrected.date !== correctedDate) {
       return null;
     }
@@ -414,18 +414,18 @@
   }
 
 
-  function interpret(text, time, date) {
-    const key = Object.keys(demoResults).filter(key => text.startsWith(key)).sort((a,b)=>b.length-a.length)[0];
-    const result = JSON.parse(JSON.stringify(demoResults[key || '']).replaceAll('2001-01-01', date));
-    // Keep any wording the scripted demo did not recognize, including text
-    // entered after a known sample sentence in the manual composer.
-    const remaining = text.slice((key || '').length).trim();
-    if (remaining) {
-      result.unmatched.push(remaining);
-      result.unmatchedDetails.push({text: remaining, time, date});
-    }
-    return result;
+  function interpret(text, time, date, template = "auto") {
+    // Keep the entire narrative intact. Facts are a source-linked index into
+    // it, never replacement text for the nurse's original descriptions.
+    const { facts, safety, conflict } = globalThis.DemoRecognition.parse(text);
+    const reviewed = reviewFacts(facts.map(fact => ({ ...fact, time, date })), template);
+    return {
+      ...reviewed, safety, conflict, reviewCandidates: [],
+      unmatched: text.trim() ? [text] : [],
+      unmatchedDetails: text.trim() ? [{ text, time, date }] : [],
+    };
   }
+
   function makeEntry(kind, text, time, facts, date, enteredAt) {
     const id = globalThis.crypto?.randomUUID?.() ?? `entry-${Date.now()}-${++sequence}`;
     const eventDate = normalizeDate(date);
@@ -470,7 +470,7 @@
 
   function makeUpdateEntry({
     text, time, date, enteredAt, facts = [], narrative = [], narrativeDetails = [], template = 'general',
-    followUp = null, followUpTo = null, source = null,
+    followUp = null, followUpTo = null, source = null, verbatim = false,
   }) {
     const entry = makeEntry('update', text, time, routeRatings(facts), date, enteredAt);
     const reviewedNarrative = narrative.filter((line) => typeof line === 'string' && line.trim());
@@ -481,12 +481,12 @@
       return { text: line, time: normalizeTime(detail?.time) || entry.time, date: normalizeDate(detail?.date) || entry.date };
     });
     return {
-      ...entry,
+      ...entry, verbatim,
       destinations: reviewedNarrative.length ? [...new Set([...entry.destinations, 'shift-note'])] : entry.destinations,
       template: templates.some((item) => item.id === template) ? template : 'general',
       narrative: reviewedNarrative,
       narrativeEvents,
-      followUp: followUp ? { dueAt: followUp.dueAt || null, owner: String(followUp.owner ?? '').trim() || 'Assigned nurse' } : null,
+      followUp: followUp ? { ...followUp, dueAt: followUp.dueAt || null, owner: String(followUp.owner ?? '').trim() || 'Assigned nurse' } : null,
       followUpTo: followUpTo || null,
       source,
     };
@@ -567,6 +567,7 @@
           entryId: entry.id,
           title,
           kind: entry.kind,
+          verbatim: Boolean(entry.verbatim),
           enteredAt: entry.enteredAt ?? null,
           template: entry.template ?? 'general',
           followUp: entry.followUp ?? null,
@@ -579,6 +580,14 @@
     return events.sort(compareOccurred);
   }
 
+  function requiresAnxiety(entry) {
+    return entry?.followUp?.key ? entry.followUp.key === "anxiety" : Boolean(entry?.facts?.some(fact => fact.key === "anxiety"));
+  }
+
+  function hasAnxiety(facts) {
+    return facts.some(fact => fact.key === "anxiety" && /^(?:[0-9]|10)\/10$/.test(fact.value));
+  }
+
   function openFollowUps(entries) {
     const events = timeline(entries);
     const followUps = [];
@@ -587,7 +596,7 @@
       const origin = recorded.find((event) => event.facts.some((fact) => fact.kind === 'intervention')) ?? recorded[0];
       if (!origin) continue;
       const answered = events.some((event) => event.entryId !== entry.id && event.followUpTo === entry.id &&
-        compareOccurred(event, origin) >= 0);
+        compareOccurred(event, origin) >= 0 && (!requiresAnxiety(entry) || hasAnxiety(event.facts)));
       if (!answered) {
         const { entryId, title, time, date, occurredAt } = origin;
         followUps.push({
@@ -600,7 +609,7 @@
     return followUps.sort(compareFollowUpDue);
   }
 
-  function followUpTiming(dueAt, now = new Date()) {
+  function followUpTiming(dueAt, now = globalThis.ShiftStore?.now?.() ?? new Date()) {
     const due = dueAt ? new Date(dueAt).valueOf() : NaN;
     if (!Number.isFinite(due)) return 'Time not set';
     return due < new Date(now).valueOf() ? 'Overdue' : 'Due';
@@ -654,7 +663,8 @@
 
   function shiftNote(entries) {
     return timeline(entries)
-      .map(({ time, date, facts, narrative }) => {
+      .map(({ time, date, facts, narrative, verbatim }) => {
+        if (verbatim && narrative.length) return `${date ? date + ' ' : ''}${time}: ${narrative.join('\n')}`;
         const lines = noteLines(facts).map(text => /[.!?]["”]?$/.test(text) ? text : text + '.');
         const displays = narrative.map(text => narrativeForDisplay(text, date, time));
         const currentHeader = lines.length ? displays.find(display =>
@@ -677,8 +687,8 @@
       id,
       label,
       detail: id === 'care-plan' ? 'Goal: Patient uses a coping strategy for anxiety.' : '',
-      lines: events.flatMap(({ time, date, facts, narrative }) => {
-        const lines = noteLines(facts.filter(fact => fact.destinations.includes(id)));
+      lines: events.flatMap(({ time, date, facts, narrative, verbatim }) => {
+        const lines = verbatim && id === "shift-note" ? [] : noteLines(facts.filter(fact => fact.destinations.includes(id)));
         if (id === 'shift-note') lines.push(...narrative.map(text => narrativeForDisplay(text, date, time)));
         return lines.map((text) => `${date ? date + ' ' : ''}${formatTime(time)} · ${text}`);
       }),
@@ -703,6 +713,8 @@
     latestFindings,
     latestResponse,
     openFollowUps,
+    requiresAnxiety,
+    hasAnxiety,
     followUpTiming,
     compareFollowUpDue,
     timeline,

@@ -5,6 +5,7 @@ import {buildHeroCapture} from './hero-capture.mjs';
 
 const out = fileURLToPath(new URL('./dist/', import.meta.url));
 await mkdir(out,{recursive:true});
+await writeFile(join(out,'.nojekyll'),'');
 await cp(new URL('./chart/',import.meta.url),out,{recursive:true});
 await copyFile(new URL('./worklist-theme.css',import.meta.url),join(out,'worklist-theme.css'));
 await buildHeroCapture(out);
@@ -28,4 +29,4 @@ for (const name of ['capture-assets','chart-session.js','chart-actions.css','cha
   'hero-assets/dm-sans.ttf','hero-assets/instrument-sans.ttf','hero-assets/OFL.txt','hero-assets/securescribe.svg']) {
   await rm(join(out,name),{recursive:true,force:true});
 }
-console.log('Built the standalone patient walkthrough in click-through/dist/');
+console.log('Built SecureScribe V2 in dist/');

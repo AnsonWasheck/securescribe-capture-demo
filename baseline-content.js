@@ -121,6 +121,11 @@ const visits = {
 
 // Questions do not assert a previous finding. The chart supplies its own
 // saved baseline, including the empty reference for a newly admitted patient.
-export function getDialogue(patientId) {
+export function getDialogue(patientId, repeat = false) {
+  if (repeat && patientId === 'SS-1086') return [
+    {id:sharedStart, ...cues[sharedStart]},
+    {id:'evan-recheck', speaker:'Patient', text:'Five out of ten. I feel a little more settled now.',
+      durationMs:4100, findingKey:'anxiety', findingValue:'5/10',summary:'Evan rates his anxiety 5/10 and feels a little more settled.'}
+  ];
   return (visits[patientId] || visits["SS-1042"]).map(id => ({id, ...cues[id]}));
 }

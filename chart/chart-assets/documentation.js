@@ -26,12 +26,19 @@ if (Intake.needed(state) && !params.has('correct') && !params.has('followUp') &&
     params.get('mode') !== 'manual' && (state.recordingConsent === null || (!state.draft?.text && (!state.intakeDraft || state.intakeDraft.capture)))) {
   location.replace('./capture.html?' + new URLSearchParams({patient:patientId, scenario:'intake'}));
 }
-let followUpTo = engine.openFollowUps(state.entries).find(task => task.entryId === params.get("followUp"))?.entryId ?? null;
-let editingEntryId = !followUpTo && state.entries.find(entry => entry.id === params.get("correct") && entry.kind === "update")?.id || null;
-const manualMode = params.get("mode") === "manual" || Boolean(currentDraft(state)?.manual) ||
-  state.entries.some(entry => entry.id === editingEntryId && entry.manual);
+const followUpTo = engine.openFollowUps(state.entries).find(task => task.entryId === params.get("followUp"))?.entryId ?? null;
+const editingEntryId = !followUpTo && state.entries.find(entry => entry.id === params.get("correct") && entry.kind === "update")?.id || null;
+// A stale task or a correction belonging to another chart must never become a
+// new note by accident. Capture corrections stay in their own editor.
+const editingEntry = state.entries.find(entry => entry.id === editingEntryId);
+if ((params.has("followUp") && !followUpTo) || (params.has("correct") && !editingEntry?.manual)) {
+  location.replace(editingEntry?.captureScenario
+    ? "./capture.html?" + new URLSearchParams({patient:patientId, correct:editingEntryId})
+    : "./?patient=" + encodeURIComponent(patientId));
+  throw new Error("Returning to the current chart.");
+}
 let pending = null;
-let editingFactId = null;
+let planned = null;
 let toastTimer;
 let storageAvailable = true;
 let activeCheckId = null;
@@ -39,7 +46,6 @@ let liveTimer;
 let sourceFlashTimer;
 let intakeDraft = intake.restoreDraft();
 let intakeMatches = {};
-const attribution = ["Personally observed", "Patient reported", "Staff reported"];
 
 function safe(value) {
   const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -47,7 +53,7 @@ function safe(value) {
 }
 
 function clockNow() {
-  return new Date().toTimeString().slice(0, 5);
+  return store.now().toTimeString().slice(0, 5);
 }
 
 function when(date, time) {
@@ -115,13 +121,15 @@ function saveDraft() {
     followUpTo,
     editingEntryId,
     review: pending,
-    manual: manualMode,
+    planned,
+    manual: true,
     updatedAt: new Date().toISOString(),
   } : null;
   const source = freshState();
+  if (isIntake() && editingEntryId && value) value.intakeDraft = intakeDraft;
   if (value || currentDraft(source)) persist(draftPatch(source, value));
   byId("draft-status").textContent = value
-    ? (storageAvailable ? "Draft saved until refresh" : "Draft available on this page")
+    ? (storageAvailable ? "Draft saved in this tab" : "Draft available on this page only")
     : "";
 }
 
@@ -133,7 +141,7 @@ function renderContext() {
   byId("patient-name").textContent = patient.name;
   byId("patient-meta").textContent = ["Room " + patient.room, patient.unit, patient.id].join(" · ");
   byId("handoff-link").href = "handoff.html?patient=" + encodeURIComponent(patientId);
-  byId("documentation-nav").href = store.documentLink(patientId, manualMode ? {mode: "manual"} : {});
+  byId("documentation-nav").href = store.documentLink(patientId, {mode: "manual", followUp: followUpTo, correct: editingEntryId});
   byId("overview-link").href = "./?patient=" + encodeURIComponent(patientId);
 
   document.querySelector(".brand").href = byId("overview-link").href;
@@ -145,8 +153,32 @@ function renderContext() {
   context.textContent = task ? "Reassessing " + task.title + " · " + when(task.date, task.time) : "";
 }
 
+function showDetectedFindings(reviewed) {
+  const box = byId("found-in-note");
+  byId("date-summary").textContent = "Event · " + when(eventDate.value, eventTime.value);
+  box.hidden = !reviewed || Boolean(pending);
+  if (box.hidden) return;
+  const signals = reviewed.facts.map(fact => ({
+    label: fact.label, evidence: fact.evidence, start: fact.sourceStart,
+  }));
+  for (const evidence of reviewed.safety) signals.push({
+    label: "Safety wording", evidence, start: noteInput.value.indexOf(evidence), safety: true,
+  });
+  const explanation = reviewed.conflict
+    ? "Conflicting or uncertain wording. Clarify the finding in the note before using it."
+    : reviewed.safety.length ? "Confirm the exact safety wording during review." : "";
+  const summary = signals.length
+    ? '<strong>From your note</strong><div class="source-tags">' + signals.map(signal =>
+      '<button class="source-link' + (signal.safety ? ' is-safety' : '') + '" type="button" data-action="show-source" data-start="' +
+      signal.start + '" data-source="' + safe(signal.evidence) + '" title="' + safe(signal.evidence) + '">' +
+      safe(signal.label) + '</button>').join("") + '</div>'
+    : "Your wording is kept even when no demo rule matches.";
+  box.innerHTML = summary + (explanation ? '<p class="review-hint">' + safe(explanation) + '</p>' : "");
+}
+
 function renderChecklist() {
   const reviewed = pending || (noteInput.value.trim() ? engine.interpret(noteInput.value, eventTime.value, eventDate.value, "auto") : null);
+  showDetectedFindings(reviewed);
   const reviewedEvents = reviewed
     ? [...reviewed.facts, ...(reviewed.unmatchedDetails ?? reviewed.narrativeEvents ?? [])]
     : [];
@@ -155,7 +187,7 @@ function renderChecklist() {
   const reference = engine.baselineReference(state.entries, firstEvent?.date || eventDate.value, firstEvent?.time || eventTime.value);
   byId("source-preview").hidden = true;
   const intakeMode = isIntake();
-  byId("checklist-title").textContent = intakeMode ? "Intake establishment" : "Baseline Assistant";
+  byId("checklist-title").textContent = intakeMode ? "Intake checklist" : "Baseline Assistant";
   byId("baseline-help").textContent = intakeMode ? "Intake findings update as you write." : "Compare your draft with the saved baseline.";
   byId("note-length").textContent = noteInput.value.length.toLocaleString() + " / " + (intakeMode ? "8,000" : "4,000");
   byId("capture-count").hidden = intakeMode;
@@ -268,7 +300,8 @@ function renderChecklist() {
 }
 
 function isIntake(source = state) {
-  return !editingEntryId && !followUpTo && intake?.needed(source);
+  return editingEntryId ? source.intake?.entryId === editingEntryId
+    : !followUpTo && intake.needed(source);
 }
 
 function renderIntake(reviewed) {
@@ -279,7 +312,7 @@ function renderIntake(reviewed) {
       '<nav class="intake-nav" aria-label="Intake sections">' + intake.sections.map(([title], index) =>
         '<a href="#intake-section-' + index + '" data-intake-jump="' + index + '">' + safe(["History", "Objective", "Mental status", "Safety", "Snapshot"][index]) + '</a>').join("") +
       '<a href="#intake-section-criteria" data-intake-jump="criteria">Personalized</a></nav><p id="intake-error" class="form-help" role="status"></p></div>' +
-      '<p class="intake-instruction">The checklist updates as you write. Use one labeled finding per line, and complete any remaining items directly.</p>' +
+      '<p class="intake-instruction">Write in your own words. Review the suggested items and add any missing findings or reasons they are unavailable.</p>' +
       intake.sections.map(([title, items], index) => '<section class="intake-group" id="intake-section-' + index + '"><h3>' + safe(title) + '<small data-section-count></small></h3>' +
         items.map(([key, label, hint]) => '<details class="intake-row" data-intake-row="' + key + '"><summary><span class="intake-mark" aria-hidden="true"></span>' +
           '<span>' + safe(label) + '</span><small class="intake-status"></small></summary><div class="intake-evidence">' +
@@ -295,7 +328,7 @@ function renderIntake(reviewed) {
       if (tracked) tracked.checked = Boolean(intakeDraft.tracked[key]);
     }
   }
-  intakeMatches = intake.suggestions(noteInput.value, reviewed?.facts ?? []);
+  intakeMatches = intake.suggestions(noteInput.value, reviewed?.facts ?? [], reviewed);
   for (const [key] of intake.fields) {
     const input = byId("intake-" + key);
     const row = input.closest("details");
@@ -446,7 +479,7 @@ function editableCriteria() {
     return null;
   }
   if (!intakeMode) return intake.currentCriteria(state);
-  if (state.intakeDraft) intakeDraft = intake.restoreDraft(state.intakeDraft);
+  if (!editingEntryId && state.intakeDraft) intakeDraft = intake.restoreDraft(state.intakeDraft);
   renderChecklist();
   return intakeCriteria();
 }
@@ -480,7 +513,8 @@ function managePersonalized() {
 function persistCriteria(before, next, focusId) {
   if (isIntake()) {
     intakeDraft = intake.updateDraftCriteria(intakeDraft, before, next);
-    persist({ intakeDraft });
+    if (editingEntryId) saveDraft();
+    else persist({ intakeDraft });
   } else {
     const patch = { personalized: next };
     // Older intakes inferred their list until a nurse explicitly customized it.
@@ -632,7 +666,9 @@ function openTimeline(sourceId = null) {
 }
 
 function updateTemplatePrompt() {
-  noteInput.placeholder = isIntake() ? "Start the intake narrative here…" : "Start your clinical note…";
+  noteInput.placeholder = isIntake() ? "Write a fictional intake or choose the admission sample…"
+    : followUpTo ? "Record the reassessment and the patient’s response…"
+    : "Type or paste a fictional note, such as “Patient reports anxiety 7/10. Pacing in the hall.”";
 }
 
 function renderNoteEvidence() {
@@ -655,36 +691,24 @@ function renderNoteEvidence() {
 function syncSaveButton() {
   const button = byId("save-review");
   if (!button || !pending) return;
-  const resolved = !pending.unmatched.length || Boolean(pending.narrativeMode);
-  const hasContent = pending.facts.length || pending.narrativeMode === "keep" && pending.unmatched.length;
-  button.disabled = !resolved || !hasContent || Boolean(editingFactId);
+  const safety = byId("confirm-safety");
+  const original = state.entries.find(entry => entry.id === pending.followUpTo);
+  const missingRating = engine.requiresAnxiety(original) && !engine.hasAnxiety(pending.facts);
+  button.disabled = !pending.text.trim() || Boolean(safety && !safety.checked) || Boolean(missingRating);
+  if (missingRating) {
+    byId("review-error").textContent = "This reassessment needs a clear current anxiety rating. Edit the note to include the reported score or leave the task open.";
+  }
 }
 
 function reviewRow(fact) {
-  const wording = fact.sourceEvidence || fact.evidence;
-  const evidence = wording ? '<p class="review-source">“' + safe(wording) + '”</p>' : '';
-  const source = fact.source ? '<p class="review-source">' + safe(fact.source) + '</p>' : '';
-  if (editingFactId === fact.id) {
-    return '<form class="review-row editing" id="fact-form" data-id="' + safe(fact.id) +
-      '"><div class="review-form-grid"><label class="field-label">Finding<input name="text" value="' +
-      safe(fact.text) + '" maxlength="500" required></label><label class="field-label">Event date<input type="date" name="date" value="' +
-      safe(fact.date ?? pending.date) + '" required></label><label class="field-label">Event time<input type="time" name="time" value="' +
-      safe(fact.time) + '" required></label><label class="field-label">Source<select name="source"><option value="">Unspecified</option>' +
-      attribution.map(value => '<option' + (fact.source === value ? ' selected' : '') + '>' + safe(value) + '</option>').join("") +
-      '</select></label></div><div class="compact-actions">' +
-      '<button type="button" class="button text-button" data-action="cancel-fact">Cancel</button>' +
-      '<button type="submit" class="button primary small">Apply correction</button></div></form>';
-  }
   return '<div class="review-row"><div class="review-copy"><time>' + safe(when(fact.date, fact.time)) +
-    '</time><div><p>' + safe(fact.text) + '</p>' + evidence + source + '</div></div>' +
+    '</time><p>“' + safe(fact.sourceEvidence || fact.evidence || fact.text) + '”</p></div>' +
     '<button type="button" class="button text-button small" data-action="edit-fact" data-id="' +
-    safe(fact.id) + '" aria-label="' + safe("Correct " + fact.text) + '">Edit</button></div>';
+    safe(fact.id) + '" aria-label="' + safe("Edit source for " + fact.label) + '">Edit source</button></div>';
 }
 
 function reviewedEntry() {
-  const narrative = pending.narrativeMode === "omit" ? [] : pending.unmatched;
-  return engine.makeUpdateEntry({ ...pending, narrative,
-    narrativeDetails: narrative.length ? pending.unmatchedDetails : [] });
+  return engine.makeUpdateEntry({ ...pending, narrative: [pending.approvedNote], verbatim: true });
 }
 
 function renderFinalPreview() {
@@ -701,36 +725,41 @@ function renderReview() {
   form.hidden = true;
   reviewPanel.hidden = false;
 
+  if (isIntake()) renderIntake(pending);
   const intakeReview = isIntake() ? '<details class="review-details"><summary>Intake checklist and personalized criteria</summary><dl class="intake-readback">' +
     intake.fields.map(([key, label]) => '<div><dt>' + safe(label) + '</dt><dd>' + safe(intakeValue(key)) + '</dd></div>').join("") +
     intakeCriteria().map(item =>
       '<div><dt>Personalized · ' + safe(item.label) + '</dt><dd>' + safe(item.value) + '</dd></div>').join("") + '</dl></details>' : "";
-  const unmatched = pending.unmatched.length ? '<div class="narrative-review"><label><input type="checkbox" id="narrative-choice"> Keep original wording for other details</label></div>' : '';
+  const safety = new Set(pending.safety);
+  if (isIntake()) {
+    for (const key of ["si", "selfHarm", "harm", "safety"]) {
+      const value = intakeValue(key).trim();
+      if (value && ![...safety].some(sentence => sentence.includes(value))) safety.add(value);
+    }
+  }
+  const safetyReview = safety.size ? '<section class="safety-review"><h3>Check safety wording</h3><ul>' +
+    Array.from(safety, value => '<li>' + safe(value) + '</li>').join("") +
+    '</ul><label><input type="checkbox" id="confirm-safety"> I reviewed the safety wording and its context.</label></section>' : "";
+  const conflict = pending.conflict ? '<p class="review-hint">Unclear findings stay in the narrative for review. No rating was inferred.</p>' : "";
 
-  const followUp = pending.followUpTo
-    ? '<p class="follow-up-context">This entry is linked to the original event.</p>'
-    : '<details class="review-followup"' + (pending.planFollowUp ? ' open' : '') + '><summary>Reassessment' + (pending.planFollowUp ? ' planned' : ' (optional)') + '</summary><div class="follow-up-review"><label><input type="checkbox" id="plan-follow-up"' +
+  const followUp = (pending.followUpTo ? '<p class="follow-up-context">Linked to the original event.</p>' : '') +
+    '<details class="review-followup"' + (pending.planFollowUp || pending.followUpTo ? ' open' : '') + '><summary>Next reassessment (optional)</summary><div class="follow-up-review"><label><input type="checkbox" id="plan-follow-up"' +
       (pending.planFollowUp ? ' checked' : '') + '> Plan reassessment</label>' +
       '<label class="field-label" for="follow-up-due" id="due-field"' + (!pending.planFollowUp ? ' hidden' : '') +
       '>Follow-up time (optional)<input type="datetime-local" id="follow-up-due" value="' + safe(pending.dueAt) + '"></label></div></details>';
 
   const matchedIds = new Set(pending.checks.flatMap(check => check.factIds ?? []));
-  const otherFacts = pending.facts.filter(fact => !matchedIds.has(fact.id));
-  const otherOpen = byId("other-findings")?.open || otherFacts.some(fact => fact.id === editingFactId);
+  const otherFacts = isIntake() ? [] : pending.facts.filter(fact => !matchedIds.has(fact.id));
+  const otherOpen = byId("other-findings")?.open;
   const other = otherFacts.length ? '<details class="other-findings" id="other-findings"' + (otherOpen ? ' open' : '') +
     '><summary>Other findings (' + otherFacts.length + ')</summary>' + otherFacts.map(reviewRow).join("") + '</details>' : '';
 
   reviewPanel.innerHTML = '<div class="review-body">' +
     '<section class="final-note"><h3>Final note</h3><p class="final-note-preview" id="final-note-preview"></p></section>' + intakeReview +
-    '<details class="review-details"><summary>Original note and source details</summary><p class="review-note-text" id="review-note-text"></p>' + other + unmatched + '</details>' + followUp +
+    safetyReview + conflict + '<details class="review-details"><summary>Original note and source details</summary><p class="review-note-text" id="review-note-text"></p>' + other + '</details>' + followUp +
     '<p id="review-error" class="form-help" role="status"></p></div><div class="sheet-footer review-actions">' +
     '<button type="button" class="button text-button" data-action="edit-note">Edit note</button>' +
     '<button type="button" class="button primary" id="save-review" data-action="save-update">' + (editingEntryId ? 'Save correction' : isIntake() ? 'Save intake' : 'Save note') + '</button></div>';
-  const choice = byId("narrative-choice");
-  if (choice) {
-    pending.narrativeMode = pending.narrativeMode === "omit" ? "omit" : "keep";
-    choice.checked = pending.narrativeMode === "keep";
-  }
   syncSaveButton();
   renderChecklist();
   renderNoteEvidence();
@@ -738,8 +767,8 @@ function renderReview() {
 }
 
 function startReview() {
-  const text = noteInput.value.trim();
-  if (!text) {
+  const text = noteInput.value;
+  if (!text.trim()) {
     noteInput.setCustomValidity("Enter an update to review.");
     noteInput.reportValidity();
     return;
@@ -748,23 +777,20 @@ function startReview() {
   const previous = editingEntryId ? state.entries.find(entry => entry.id === editingEntryId) : null;
   const template = "auto";
   noteTemplate.value = "auto";
-  const interpreted = engine.interpret(text, eventTime.value, eventDate.value, template);
-  const planFollowUp = previous
-    ? Boolean(previous.followUp)
-    : engine.needsReassessment(interpreted.facts);
+  const approvedNote = isIntake() ? intake.reviewedText(text, intakeDraft.values) : text;
+  const interpreted = engine.interpret(approvedNote, eventTime.value, eventDate.value, template);
+  const planFollowUp = planned?.enabled ?? Boolean(previous?.followUp);
   pending = {
     ...interpreted,
-    text,
+    text, approvedNote,
     time: eventTime.value,
     date: eventDate.value,
     template,
-    narrativeMode: "keep",
     planFollowUp,
-    dueAt: previous?.followUp?.dueAt || "",
+    dueAt: planned?.dueAt ?? previous?.followUp?.dueAt ?? "",
     followUpTo: followUpTo || previous?.followUpTo || null,
   };
   activeCheckId = null;
-  editingFactId = null;
   saveDraft();
   renderReview();
   byId("compose-title").focus();
@@ -772,8 +798,10 @@ function startReview() {
 
 function updateComposerMode() {
   noteInput.maxLength = isIntake() ? 8000 : 4000;
-  byId("compose-title").textContent = editingEntryId ? "Correct note" : isIntake() ? "Intake clinical note" : manualMode ? "Manual clinical note" : "Clinical note";
-  byId("compose-help").textContent = editingEntryId ? "Edit the saved note, then review your correction." : isIntake() ? "Write the intake narrative and complete the checklist to establish the baseline." : "Document changes, care provided, and the patient’s response.";
+  byId("compose-title").textContent = editingEntryId ? "Correct note" : isIntake() ? "Admission intake" : followUpTo ? "Manual reassessment" : "Manual clinical note";
+  byId("compose-help").textContent = editingEntryId ? "Edit the saved note, then review the correction."
+    : isIntake() ? "Recording off. Review the checklist to establish the baseline."
+    : "Recording off. Document changes, the care you provided and the patient’s response.";
   byId("review-note-button").textContent = editingEntryId ? "Review correction" : isIntake() ? "Review intake" : "Review note";
   const correction = state.entries.find(entry => entry.id === editingEntryId);
   byId("correction-context").hidden = !correction;
@@ -781,9 +809,9 @@ function updateComposerMode() {
 }
 
 function showComposer({ focus = true } = {}) {
+  if (pending) planned = {enabled: pending.planFollowUp, dueAt: pending.dueAt};
   pending = null;
   activeCheckId = null;
-  editingFactId = null;
   byId("composer-state").textContent = editingEntryId ? "Correction" : (followUpTo ? "Reassessment" : "");
   byId("composer-state").hidden = !(editingEntryId || followUpTo);
   updateComposerMode();
@@ -806,27 +834,43 @@ function saveUpdate() {
   if (intakeMode && !checkIntake()) return;
   const previous = latest.entries.find(entry => entry.id === editingEntryId);
   const dueAt = pending.planFollowUp ? pending.dueAt : "";
-  const narrative = pending.narrativeMode === "keep" ? pending.unmatched : [];
+  if (editingEntryId && !previous) {
+    byId("review-error").textContent = "This entry has changed. Return to the worklist and reopen the note.";
+    return;
+  }
   const now = new Date().toISOString();
   const entry = {
     ...engine.makeUpdateEntry({
       ...pending,
-      narrative,
-      narrativeDetails: narrative.length ? pending.unmatchedDetails : [],
+      text: pending.approvedNote, narrative: [pending.approvedNote], verbatim: true, source: "Manual note",
       enteredAt: previous?.enteredAt ?? now,
-      followUp: pending.planFollowUp && !pending.followUpTo ? { dueAt, owner: previous?.followUp?.owner ?? "Assigned nurse" } : null,
+      followUp: pending.planFollowUp ? {
+        dueAt, owner: previous?.followUp?.owner ?? "Assigned nurse", key: engine.hasAnxiety(pending.facts) ? "anxiety" : "general",
+      } : null,
     }),
     patientId,
   };
-  if (manualMode) entry.manual = true;
+  entry.manual = true;
+  entry.sourceText = pending.text;
+  entry.approvedNote = pending.approvedNote;
+  entry.safety = [...pending.safety];
+  entry.personalizedFindings = intakeMode ? [] : intake.currentCriteria(latest).flatMap(item =>
+    intake.namedFindings(pending.text, [item.label, ...(item.aliases || [])])
+      .map(({ value, evidence }) => ({ key: item.id, label: item.label, value, evidence })));
+  entry.request = intakeMode ? "" : pending.text.match(/(?:^|(?<=[.!?\n])\s*)[^.!?\n]*?\b(?:requests?|requested|asks? for|asked for|would like)\b[^.!?\n]*[.!?]?/i)?.[0].trim() || "";
   const events = engine.timeline([entry]);
   const anchor = events.find(event => event.facts.some(fact => fact.kind === "intervention")) ?? events[0];
-  if (dueAt && anchor?.occurredAt > dueAt) {
-    byId("review-error").textContent = "The planned follow-up cannot be before the event.";
+  if (dueAt && anchor?.occurredAt >= dueAt) {
+    byId("review-error").textContent = "Choose a follow-up time after this assessment.";
     return;
   }
   if (pending.followUpTo) {
     const original = latest.entries.find(item => item.id === pending.followUpTo);
+    if ((!previous && !engine.openFollowUps(latest.entries).some(task => task.entryId === pending.followUpTo))
+      || (engine.requiresAnxiety(original) && !engine.hasAnxiety(entry.facts))) {
+      byId("review-error").textContent = "Check the reassessment and current task before saving.";
+      return;
+    }
     const originalEvents = original ? engine.timeline([original]) : [];
     const origin = originalEvents.find(event => event.facts.some(fact => fact.kind === "intervention")) ?? originalEvents[0];
     if (!origin || !events.some(event => event.occurredAt >= origin.occurredAt)) {
@@ -838,51 +882,57 @@ function saveUpdate() {
   if (previous) {
     entry.id = previous.id;
     entry.correctedAt = now;
-    if (previous.intake) entry.intake = previous.intake;
+    entry.originalSource = previous.originalSource || previous.sourceText || previous.text;
   }
   const entries = previous ? latest.entries.map(item => item.id === previous.id ? entry : item) : [...latest.entries, entry];
   const patch = { ...draftPatch(latest, null), entries };
   if (intakeMode) {
     const values = Object.fromEntries(intake.fields.map(([key]) => [key, intakeValue(key).trim()]));
     const personalized = intakeCriteria();
+    entry.manualIntakeDraft = structuredClone(intakeDraft);
+    const safety = [values.si, values.selfHarm, values.harm, values.safety];
+    const otherSafety = entry.safety.filter(line => !safety.some(value => line.endsWith(": " + value)));
+    entry.safety = [...new Set([...safety, ...otherSafety])];
     Object.assign(patch, intake.savedPatch(latest, entries, entry, values, personalized, events[0] || entry, now));
   }
-  persist(patch);
-
-  const hadContext = followUpTo || editingEntryId;
-  followUpTo = null;
-  editingEntryId = null;
-  if ((previous || manualMode) && storageAvailable) {
-    location.assign("./?patient=" + encodeURIComponent(patientId) + "&entry=" + encodeURIComponent(entry.id) + "#note-" + encodeURIComponent(entry.id));
+  if (!store.write(patientId, patch)) {
+    byId("review-error").textContent = "The note could not be saved in this browser. Your draft is still open.";
     return;
   }
-  if (hadContext) history.replaceState(history.state, "", store.documentLink(patientId));
-  loadComposer();
-  noteInput.focus();
-  announceSaved((entry.followUpTo ? "Reassessment recorded" : (previous ? "Entry corrected" : (intakeMode ? "Intake and baseline saved" : "Note saved"))) + " · Demo only; no EHR transmission");
+  if (!previous && entry.date === store.today()) {
+    const after = new Date(entry.date + "T" + entry.time);
+    after.setMinutes(after.getMinutes() + 3);
+    store.advanceTo(after.toTimeString().slice(0, 5));
+  }
+  byId("save-review").disabled = true;
+  location.assign("./?" + new URLSearchParams({ patient: patientId, entry: entry.id, saved: "1" }));
 }
 
 function loadComposer() {
   state = freshState();
-  intakeDraft = intake.restoreDraft(state.intakeDraft);
-  intakePanel.replaceChildren();
   const draft = currentDraft(state);
+  intakeDraft = intake.restoreDraft(editingEntryId ? draft?.intakeDraft || editingEntry.manualIntakeDraft : state.intakeDraft);
+  intakeMatches = {};
+  intakePanel.replaceChildren();
   const previous = editingEntryId ? state.entries.find(entry => entry.id === editingEntryId) : null;
   const task = followUpTo ? engine.openFollowUps(state.entries).find(item => item.entryId === followUpTo) : null;
   const now = clockNow();
   const today = store.today();
-  const useTaskTime = task?.date && task.date + "T" + task.time > today + "T" + now;
+  const taskTime = task?.dueAt || task?.occurredAt;
+  const useTaskTime = taskTime && taskTime > today + "T" + now;
+  planned = draft?.planned;
 
-  const savedText = previous && (manualMode ? previous.text : engine.shiftNote([previous]) || previous.text);
+  const savedText = previous?.sourceText ?? previous?.approvedNote ?? previous?.text;
   noteInput.value = draft?.text ?? savedText ?? "";
-  eventDate.value = draft?.date ?? previous?.date ?? (useTaskTime ? task.date : today);
-  eventTime.value = draft?.time ?? previous?.time ?? (useTaskTime ? task.time : now);
+  eventDate.value = draft?.date ?? previous?.date ?? (useTaskTime ? taskTime.slice(0,10) : today);
+  eventTime.value = draft?.time ?? previous?.time ?? (useTaskTime ? taskTime.slice(11,16) : now);
   noteTemplate.value = templateDetails(draft?.template ?? previous?.template ?? (followUpTo ? "reassessment" : "general")).id;
   byId("draft-status").textContent = draft ? "Draft restored" : "";
   noteInput.setCustomValidity("");
 
   if (draft?.review) {
     pending = draft.review;
+    pending.approvedNote ??= pending.text;
     renderContext();
     renderReview();
   } else {
@@ -919,24 +969,6 @@ function saveBaseline(baselineForm) {
   dialog.close();
   renderWorkspace();
   announceSaved("Baseline recorded · Demo only");
-}
-
-function applyFactCorrection(factForm) {
-  const input = factForm.elements.text;
-  const facts = engine.correctFacts(pending.facts, factForm.dataset.id, input.value.trim(),
-    factForm.elements.time.value, factForm.elements.date.value, pending.template);
-  if (!facts) {
-    input.setCustomValidity("Edit the original note if this changes the finding type.");
-    input.reportValidity();
-    return;
-  }
-  pending.facts = facts.map(fact => fact.id === factForm.dataset.id
-    ? { ...fact, source: factForm.elements.source.value || null } : fact);
-  pending.checks = engine.checksFor(pending.facts, pending.template);
-  editingFactId = null;
-  saveDraft();
-  renderReview();
-  byId("compose-title").focus();
 }
 
 async function copyNote() {
@@ -979,15 +1011,12 @@ const actions = {
     if (missing) focusIntakeItem(missing[0]);
   },
   "close-dialog": () => dialog.close(),
-  "edit-fact": (button) => {
-    editingFactId = button.dataset.id;
-    renderReview();
-    byId("fact-form").elements.text.focus();
-  },
-  "cancel-fact": () => {
-    editingFactId = null;
-    renderReview();
-    byId("compose-title").focus();
+  "edit-fact": button => {
+    // Correct the actual source, so the preview, chart and handoff agree.
+    const fact = pending.facts.find(item => item.id === button.dataset.id);
+    showComposer();
+    saveDraft();
+    if (fact) noteInput.setSelectionRange(fact.sourceStart, fact.sourceEnd);
   },
   "edit-note": () => {
     showComposer();
@@ -1106,7 +1135,7 @@ dialog.addEventListener("close", () => {
   }
 });
 document.addEventListener("submit", (event) => {
-  const handlers = { "baseline-form": saveBaseline, "fact-form": applyFactCorrection, "personalized-form": savePersonalized, "criterion-finding-form": saveCriterionFinding, "orientation-finding-form": saveOrientationFinding };
+  const handlers = { "baseline-form": saveBaseline, "personalized-form": savePersonalized, "criterion-finding-form": saveCriterionFinding, "orientation-finding-form": saveOrientationFinding };
   const submit = handlers[event.target.id];
   if (submit) {
     event.preventDefault();
@@ -1117,7 +1146,9 @@ document.addEventListener("input", (event) => {
   const target = event.target;
   if (target.matches("input, textarea")) target.setCustomValidity("");
   if (target.id === "follow-up-due") {
+    byId("review-error").textContent = "";
     pending.dueAt = target.value;
+    syncSaveButton();
     saveDraft();
   }
 });
@@ -1136,16 +1167,27 @@ intakePanel.addEventListener("input", event => {
     if (track) track.checked = trackedIntakeField(intakeValue);
   }
   if (intakeTrack) intakeDraft.tracked[intakeTrack] = event.target.checked;
-  persist({ intakeDraft });
+  if (editingEntryId) saveDraft();
+  else persist({ intakeDraft });
   byId("intake-error").textContent = "";
   updateIntakeProgress();
 });
 reviewPanel.addEventListener("change", (event) => {
   const target = event.target;
-  if (target.id === "narrative-choice") pending.narrativeMode = target.checked ? "keep" : "omit";
-  else if (target.id === "plan-follow-up") {
+  if (target.id === "confirm-safety") {
+    syncSaveButton();
+    return;
+  }
+  if (target.id === "plan-follow-up") {
     pending.planFollowUp = target.checked;
     byId("due-field").hidden = !target.checked;
+    if (target.checked && !pending.dueAt) {
+      const due = new Date(pending.date + "T" + pending.time);
+      due.setMinutes(due.getMinutes() + 30);
+      const local = new Date(due.valueOf() - due.getTimezoneOffset() * 60000);
+      pending.dueAt = local.toISOString().slice(0,16);
+      byId("follow-up-due").value = pending.dueAt;
+    }
   } else return;
   syncSaveButton();
   renderFinalPreview();
@@ -1153,11 +1195,10 @@ reviewPanel.addEventListener("change", (event) => {
 });
 document.addEventListener("keydown", event => {
   if (event.repeat || !(event.ctrlKey || event.metaKey) || event.key !== "Enter" || dialog.open) return;
-  if (event.target.closest("#fact-form")) return;
   event.preventDefault();
   if (pending) { if (!byId("save-review").disabled) saveUpdate(); }
   else if (form.reportValidity()) startReview();
 });
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) loadComposer();
+  if (event.persisted) location.reload();
 });

@@ -212,3 +212,48 @@ body .workspace { width: min(100% - 2 * var(--gutter), 1540px); }
   .review-controls .shortcut-hint { display: none; }
   .workspace-grid .sheet-header { flex-wrap: wrap; gap: 5px 10px; }
 }
+
+/* Manual charting and source review */
+.demo-label { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+#compose-form > .follow-up-context, #compose-form > .correction-context { margin-block: 0 12px; }
+.manual-samples, .source-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.manual-samples, .found-in-note { padding: 0 var(--section-padding) 14px; color: var(--muted); font-size: .82rem; }
+.manual-samples > span { margin-right: 3px; font-weight: 600; }
+.manual-samples button { min-height: 34px; }
+.found-in-note > strong { color: var(--ink); }
+.source-tags { margin-top: 7px; }
+.source-tags .source-link {
+  padding: 6px 10px;
+  border: 1px solid var(--capture-line);
+  border-radius: 6px;
+  color: var(--capture-blue);
+  background: var(--capture-tint);
+  text-decoration: none;
+  font-weight: 600;
+}
+.source-tags .source-link:hover, .source-tags .source-link:focus-visible { text-decoration: underline; }
+.review-hint { margin-top: 8px; font-size: .84rem; color: var(--missing); }
+.source-tags .is-safety, .safety-review {
+  border: 1px solid #e7cead;
+  color: #724a23;
+  background: #fff8ee;
+}
+.safety-review { margin: 15px 0; padding: 14px 16px; border-radius: 9px; font-size: .92rem; overflow-wrap: anywhere; }
+.safety-review h3 { font-size: 1rem; }
+.safety-review ul { margin: 8px 0 14px; padding-left: 20px; }
+.safety-review label { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; font-weight: 600; }
+.safety-review input { flex: none; margin-top: 3px; width: 17px; height: 17px; }
+.intake-readback, .final-note-preview { overflow-wrap: anywhere; }
+#review-error:not(:empty) { color: #8b432d; margin-top: 8px; }
+@media (max-width: 990px) {
+  .topbar { flex-wrap: wrap; gap: 6px 14px; padding-top: 10px; }
+  .topnav { width: 100%; }
+  .review-controls .shortcut-hint { display: none; }
+}
+@media (max-width: 520px) {
+  .topnav { justify-content: space-between; gap: 10px; }
+  .topnav #documentation-nav { display: none; }
+  .composer-actions { gap: 6px 12px; }
+  .composer-actions .review-controls, .composer-actions .primary { width: 100%; }
+  .manual-samples > span { width: 100%; }
+}

@@ -3,16 +3,16 @@ import {getDialogue} from './baseline-content.js';
 import {createChecklist} from './baseline-checklist.js';
 import {createSilentWave} from './silent-wave.js';
 
-const query = new URLSearchParams(location.search);
+import {context,persistCapture} from './chart-capture.js';
+import {attachReview} from './chart-actions.js';
+
 const store = window.ShiftStore;
-const patient = store.getPatient(query.get('patient'));
-const chart = store.read(patient.id);
-const scenario = window.demoCaptureScenario;
+const {patient, scenario, correction:saved, draft:resume, time} = context;
+const chart = {...context.chart};
 const isIntake = scenario==='intake';
-const title = isIntake ? 'Admission intake' : 'Baseline reassessment';
-const turns = isIntake ? intakeDialogue() : getDialogue(patient.id);
-const saved = query.get('scenario') === scenario ? window.readDemoCapture(scenario) : null;
-const resume = !saved && isIntake && chart.intakeDraft?.capture;
+if (isIntake) chart.intakeDraft = resume?.intake?.form || saved?.captureIntakeDraft || chart.intakeDraft;
+const title = saved ? 'Correct saved note' : isIntake ? 'Admission intake' : 'Baseline reassessment';
+const turns = isIntake ? intakeDialogue() : getDialogue(patient.id,context.isRepeat);
 const root = document.getElementById('preview-root');
 const icons = {
   mic:'<rect x="8" y="2" width="8" height="13" rx="4"/><path d="M4.5 10.5v1a7.5 7.5 0 0 0 15 0v-1M12 19v3m-3.5 0h7"/>',
@@ -26,11 +26,11 @@ function icon(name) {
 root.innerHTML = `<div class="baseline-scene" data-hero-scene>
   <header class="encounter-nav"><a class="capture-home" data-worklist aria-label="SecureScribe — Back to worklist">
     <img src="./assets/securescribe.svg" width="32" height="20" alt=""><span>SecureScribe<small class="capture-home-label">← Back to worklist</small></span>
-  </a><span class="encounter-title">${title}</span></header>
+  </a><span class="simulation-label">Sample data · No microphone</span><span class="encounter-title">${title}</span></header>
   <section class="capture-patient" aria-labelledby="capture-patient-name">
     <div class="capture-patient-identity">
       <h1 id="capture-patient-name"></h1>
-      <p id="capture-patient-meta"></p>
+      <p id="capture-patient-meta"></p><span class="consent-indicator">Recording consent on file</span>
     </div>
     <div class="capture-preference" hidden>
       <strong>Care preference</strong><p id="capture-care-preference"></p>
@@ -62,7 +62,7 @@ const chartURL = new URL('./',location.href);
 chartURL.searchParams.set('patient',patient.id);
 find('[data-worklist]').href = chartURL;
 find('#capture-patient-name').textContent = patient.name;
-find('#capture-patient-meta').textContent = ['Room '+patient.room,patient.unit,patient.id].join(' · ');
+find('#capture-patient-meta').textContent = ['Room '+patient.room,patient.id,window.SecureScribeEngine.formatTime(time)].join(' · ');
 const carePreference = window.PatientContext.quickNote(patient.id,store.read(patient.id));
 if (carePreference) {
   find('#capture-care-preference').textContent = carePreference;
@@ -84,14 +84,15 @@ const expand = find('#expand');
 const collapse = find('#collapse');
 const save = document.querySelector('[data-save]');
 const panel = find('.baseline-checklist');
+let review;
 const checklist = isIntake ? createIntakeChecklist(panel,chart,turns,highlight,previewSource,()=>{
   controls(); persistDraft();
-}) : createChecklist(panel,patient,chart,turns,highlight,previewSource);
-editor.value = saved?.text ?? resume?.text ?? '';
+}) : createChecklist(panel,patient,chart,turns,highlight,time);
+editor.value = resume?.text ?? saved?.sourceText ?? '';
 let transcript = editor.value;
 let state = saved ? 'done' : resume ? (resume.state==='running' ? 'paused' : resume.state) : 'idle';
 let manuallyEdited = Boolean(resume?.manuallyEdited);
-let checkContinuation = false;
+let checkContinuation = Boolean(resume?.manuallyEdited);
 let selected = null;
 let hoverPreview = null;
 let clock = resume?.clock || 0;
@@ -134,7 +135,7 @@ function summarizeLatest() {
 function refreshEvidence() {
   lines.clear();
   for (const line of transcript.split(/\r?\n/)) lines.add(line.trim());
-  checklist.update(lines,completed);
+  checklist.update(lines,completed,transcript);
 }
 function setExpanded(open) {
   workspace.dataset.view = open ? 'full' : 'split';
@@ -166,6 +167,7 @@ function revealSource(start, end) {
   editor.scrollIntoView({block:'nearest'});
 }
 function sourceRange(id) {
+  if (!isIntake) return checklist.range(id);
   const turn = turns.find(item=>item.id===id);
   if (!turn) return;
   const source = turn.speaker+': '+turn.text;
@@ -216,6 +218,7 @@ function controls() {
   record.textContent = {idle:'Start recording',running:'Pause recording',paused:'Resume recording',done:''}[state];
   status.textContent = {idle:'Ready to record',running:'Simulated recording',paused:'Recording paused',done:'Capture complete'}[state];
   finish.hidden = state!=='running' && state!=='paused';
+  save.textContent = isIntake ? 'Review intake' : 'Review note';
   save.disabled = (isIntake && !checklist.complete) || !transcript.trim() || (state!=='done' && (!manuallyEdited || state==='running'));
 }
 function stopClock() {
@@ -229,7 +232,8 @@ function complete() {
   state='done';
   summarizeLatest();
   controls();
-  if (moveFocus) (detail.hidden ? expand : editor).focus({preventScroll:true});
+  persistDraft();
+  if (moveFocus) (save.disabled ? expand : save).focus({preventScroll:true});
 }
 
 // Append only what the encounter has yet to say. A correction to an earlier
@@ -263,6 +267,7 @@ function appendSteps(until) {
     const chunk = (newLine?'':' ')+step.word;
     currentWords.appendData(chunk);
     transcript += chunk;
+    if (step.turn.findingKey==='anxiety' && /^ten\b/i.test(step.word)) evidenceChanged = true;
     if (step.last) {
       completed.add(step.turn.id);
       if (step.turn.findingKey || step.turn.fields?.length) evidenceChanged = true;
@@ -287,7 +292,7 @@ function runClock() {
 }
 function pause() {
   if (state!=='running') return;
-  stopClock(); state='paused'; controls();
+  stopClock(); state='paused'; controls(); persistDraft();
 }
 expand.addEventListener('click',()=>{
   setExpanded(true);
@@ -300,12 +305,12 @@ collapse.addEventListener('click',()=>{
 });
 record.addEventListener('click',()=>{
   if (state==='running') { pause(); return; }
-  state='running'; controls(); runClock();
+  state='running'; controls(); runClock(); persistDraft();
 });
 finish.addEventListener('click',()=>{ appendSteps(Infinity); complete(); });
 document.addEventListener('visibilitychange',()=>{
   if (state!=='running') return;
-  if (document.hidden) stopClock(); else runClock();
+  if (document.hidden) pause();
 });
 
 // Freeze before the browser starts a keystroke, paste, or IME composition.
@@ -318,31 +323,21 @@ editor.addEventListener('input',()=>{
   manuallyEdited=true;
   checkContinuation=true;
   selected=null; checklist.select(null);
-  refreshEvidence(); summarizeLatest(); controls();
+  refreshEvidence(); summarizeLatest(); controls(); persistDraft();
 });
-window.getCaptureSnapshot = () => ({
-  id:scenario,title,time:isIntake?'08:00':'09:00',text:transcript,completedTurns:[...completed],
-  intake:isIntake ? checklist.snapshot() : null
-});
+function getSample() {
+  return {title,text:transcript,completedTurns:[...completed],intake:isIntake ? checklist.snapshot() : null};
+}
 function persistDraft() {
-  if (!isIntake || saved || (state==='idle' && !manuallyEdited && !Object.keys(checklist.draft.values).length)) return;
-  const latest=store.read(patient.id);
-  if (latest.intake || latest.draft?.manual) return;
-  const {values,form}=checklist.snapshot();
-  const documented=Object.fromEntries(Object.entries(values).filter(([,value])=>value));
-  store.write(patient.id,{intakeDraft:{...form,capture:{
-    text:transcript,completedTurns:[...completed],cursor,clock:elapsedMs(),state,manuallyEdited,values:documented
-  }}});
+  if (state==='idle' && !manuallyEdited && (!isIntake || !Object.keys(checklist.draft.values).length)) return;
+  persistCapture({...getSample(),cursor,clock:elapsedMs(),state,manuallyEdited,review:review?.snapshot()});
 }
-if (isIntake) {
-  window.persistCaptureDraft=persistDraft;
-  window.addEventListener('pagehide',persistDraft);
-  // Persist before routing too, as another document may load from the history cache.
-  find('[data-worklist]').addEventListener('click',persistDraft);
-}
-if (saved) {
+window.addEventListener('pagehide',persistDraft);
+find('[data-worklist]').addEventListener('click',persistDraft);
+
+if (saved && !resume) {
   // Older saved notes could only be created after the entire recording.
-  for (const id of Array.isArray(saved.completedTurns) ? saved.completedTurns : turns.map(turn=>turn.id)) completed.add(id);
+  for (const id of Array.isArray(saved.captureCompletedTurns) ? saved.captureCompletedTurns : turns.map(turn=>turn.id)) completed.add(id);
   refreshEvidence(); summarizeLatest(); setExpanded(true);
   editor.setSelectionRange(0,0);
 } else if (resume) {
@@ -358,3 +353,8 @@ if (saved) {
   summary.textContent='Waiting for the first exchange…';
 }
 controls();
+review = attachReview({root:find('.baseline-scene'),turns,getSample,persist:persistDraft,pause,controls,
+  source() { setExpanded(true); editor.focus(); }
+});
+review.resume();
+if (context.play && state==='idle') record.click();
