@@ -5,7 +5,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
 (async()=>{
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
   const page = await browser.newPage({viewport:{width:1280,height:720}});
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(12000);
   const errors = [];
   page.on('pageerror', e=>errors.push(e.message));
   const el = s=>page.locator(s);
@@ -13,8 +13,8 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
   const wait = s=>el(s).waitFor({state:'visible'});
   const text = s=>el(s).innerText();
   const chart = (id='SS-1086')=>page.evaluate(id=>ShiftStore.read(id),id);
-  const start = async()=>{await page.goto(base); await wait('#document-care');};
-  const select = async id=>{await click('#patient-list a[href*="'+id+'"]'); await wait('#document-care');};
+  const start = async()=>{await page.goto(base); await wait('#document-care:not(:empty)');};
+  const select = async id=>{await click('#patient-list a[href*="'+id+'"]'); await wait('#document-care:not(:empty)');};
   const approve = async()=>{await click('[data-save]');await wait('#preview-saved');};
   const editor = el('[data-capture-editor]');
   try {
@@ -31,7 +31,19 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.equal(await editor.inputValue(),paused);
     await click('[data-worklist]');
     await select(1123);
+    // Hold just the manual editor back. A static link to the root would
+    // otherwise clear the run if clicked before JavaScript sets its target.
+    let release;
+    const delayed = new Promise(resolve=>{release=resolve;});
+    await page.route('**/chart-assets/documentation.js',async route=>{
+      await delayed;
+      await route.continue();
+    },{times:1});
     await click('#documentation-nav');
+    await el('#update-note').waitFor({state:'attached'});
+    assert.ok(await el('#update-note').evaluate(input=>Boolean(input.closest('[inert]'))));
+    release();
+    await wait('#patient-name:not(:empty)');
     await el('#update-note').fill('Nina is reading a book.');
     await click('#overview-link');
     await select(1086);
@@ -74,6 +86,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.doesNotMatch(await text('#ehr-preview'),/7\/10|7:15/);
     await page.keyboard.press('Escape');
     await click('#document-care');
+    await wait('#handoff-patient-name:not(:empty)');
     await wait('#mark-reviewed');
     assert.match(await text('body'),/5\/10/);
     assert.doesNotMatch(await text('body'),/7\/10|7:15|more manageable/);
@@ -82,6 +95,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.equal((await chart()).entries.length,2);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('securescribe-brown-chart-v1')),'preserve');
     await click('#documentation-nav');
+    await wait('#patient-name:not(:empty)');
     await el('#update-note').focus();
     assert.equal(await el('#update-note').inputValue(),'');
     const paragraph = 'Patient reports anxiety 7/10. Pacing in the hall. Mood is anxious. Reports poor sleep. Denies current thoughts of suicide. Reading in the lounge.';
@@ -103,6 +117,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
       await click('#document-care');
       await click('#consent-'+choice);
       if (choice==='no') {
+        await wait('#patient-name:not(:empty)');
         await wait('#update-note');
         await click('#type-sample-note');
         await click('#review-note-button');

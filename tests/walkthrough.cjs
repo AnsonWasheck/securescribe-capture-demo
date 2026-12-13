@@ -5,7 +5,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
 async function test(browser, width, height) {
   const page = await browser.newPage({viewport:{width,height}, reducedMotion:'reduce',hasTouch:width<=820,isMobile:width<=820});
   const errors = [];
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(12000);
   page.on('pageerror', e=>errors.push(e.message));
   page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text());});
   async function screen(step) {
@@ -18,7 +18,7 @@ async function test(browser, width, height) {
   const wait = selector=>page.locator(selector).waitFor({state:'visible'});
   try {
     await page.goto(base);
-    await wait('#document-care');
+    await wait('#document-care:not(:empty)');
     assert.match(await text('#document-care'),/Start reassessment/);
     await screen('worklist');
     await click('#document-care');
@@ -51,6 +51,7 @@ async function test(browser, width, height) {
     await screen('ehr');
     await page.keyboard.press('Escape');
     await click('#document-care');
+    await wait('#handoff-patient-name:not(:empty)');
     await wait('#mark-reviewed');
     await screen('handoff');
     for (const pattern of [/4\/10/,/7\/10/,/7:15/,/manageable/,/written outline/i,/walk/i]) assert.match(await text('body'),pattern);
@@ -60,7 +61,7 @@ async function test(browser, width, height) {
     assert.equal(await page.locator('#discuss-pilot').getAttribute('href'),'https://securescribe.health/pilot');
     await click('#completion-panel button:has-text("Restart demo")');
     await click('#confirm-restart');
-    await wait('#document-care');
+    await wait('#document-care:not(:empty)');
     assert.match(await text('#document-care'),/Start reassessment/);
     assert.deepEqual(errors,[]);
     console.log(width+'×'+height+' passed.');

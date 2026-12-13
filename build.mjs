@@ -13,6 +13,11 @@ await buildHeroCapture(out);
 // Back can start while deferred chart scripts are still loading. Let the
 // chart store handle that navigation as soon as it installs its listeners.
 const earlyNavigation = `<script>
+// Keep the static shell inert until the deferred chart scripts have set
+// patient-specific links and restored the right draft for this tab.
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelector(".workspace[inert]")?.removeAttribute("inert");
+}, {once:true});
 window.navigation?.addEventListener("navigate", function early(event) {
   if (window.ShiftStore) navigation.removeEventListener("navigate", early);
   else if (!event.destination.sameDocument) window.pendingChartNavigation = event;

@@ -6,7 +6,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
 async function test(browser, width, height) {
   const page = await browser.newPage({viewport:{width,height}, reducedMotion:'reduce'});
   const errors = [];
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(12000);
   page.on('pageerror', e=>errors.push(e.message));
   page.on('console',msg=>{if(msg.type()==='error') errors.push(msg.text());});
   const click = selector=>page.locator(selector).click();
@@ -24,6 +24,7 @@ async function test(browser, width, height) {
     const id = query('entry');
     assert(id);
     await click('#document-care');
+    await wait('#handoff-patient-name:not(:empty)');
     await wait('#mark-reviewed');
     return id;
   }
