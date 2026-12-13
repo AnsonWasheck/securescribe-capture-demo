@@ -1,0 +1,255 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #1d3048;
+  --muted: #54677d;
+  --blue: #195b97;
+  --plum: #70405f;
+  --navy: #173350;
+  --border: #d1dce7;
+  --line: #e2e9f0;
+  --canvas: #eef2f7;
+  --wash: #ebf5ff;
+  --edge: clamp(12px, 2.3vw, 30px);
+  --inset: clamp(13px, 1.65vw, 20px);
+  --gap: clamp(12px, 1.35vw, 18px);
+  background: var(--canvas);
+  color: var(--ink);
+  font: 15px/1.48 "DM Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+[hidden], .symbols { display: none !important; }
+body, h1, h2, h3, p, dl, dd { margin: 0; }
+h1, h2, h3 { font-weight: 680; line-height: 1.2; letter-spacing: -.02em; }
+b, strong { font-weight: 650; }
+svg {
+  width: 1.24rem;
+  height: 1.24rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+button {
+  font: inherit;
+  color: var(--blue);
+  font-size: .88rem;
+  font-weight: 650;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px 0;
+  min-height: 34px;
+}
+button span { font-size: 1.12em; }
+button:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wrap { width: min(calc(100% - 2 * var(--edge)), 1180px); margin-inline: auto; }
+.masthead { background: var(--navy); color: #fff; }
+.masthead .wrap, .brand, .patient, .tabs, .heading, h2, #notice, .task, .intake-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.masthead .wrap, .heading, .intake-link { justify-content: space-between; }
+.masthead .wrap { min-height: 48px; }
+.masthead p { color: #dce9f6; font-size: .85rem; font-weight: 500; text-align: right; }
+.brand { font-size: 1.3rem; line-height: 1; letter-spacing: -.035em; font-weight: 680; gap: 8px; }
+.brand svg { width: 1.6rem; height: 1.6rem; stroke-linecap: butt; }
+#waiting { text-align: center; max-width: 29rem; margin: 15vh auto; padding: 0 18px; }
+#waiting svg { width: 40px; height: 40px; color: var(--blue); }
+#waiting h1 { margin: 14px 0 8px; }
+#waiting p, .empty, .legend, time, .meta, footer { color: var(--muted); }
+.banner { background: #fff; border-bottom: 1px solid #bccbda; }
+.patient { gap: 14px; padding: 17px 0; }
+#initials {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 1.09rem;
+  font-weight: 680;
+  letter-spacing: -.02em;
+  color: #385c80;
+  border-radius: 50%;
+  background: #e4eef9;
+}
+h1 { font-size: 1.55rem; letter-spacing: -.035em; }
+.identity p, .unit { font-size: .9rem; }
+.identity p { color: var(--muted); margin-top: 2px; }
+.unit { margin-left: auto; text-align: right; }
+.unit time { display: block; margin-top: 2px; }
+.tabs { gap: clamp(18px,3vw,38px); }
+.tabs button {
+  color: var(--muted);
+  min-height: 42px;
+  padding: 6px 3px 9px;
+  font-size: .95rem;
+  position: relative;
+}
+.tabs button:hover { text-decoration: none; color: var(--blue); }
+.tabs [aria-selected=true] { color: var(--blue); }
+.tabs [aria-selected=true]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--blue);
+}
+.workspace { margin-top: var(--gap); }
+#notice {
+  color: #194e82;
+  background: #e2f1ff;
+  border: 1px solid #b0cfea;
+  border-radius: 5px;
+  padding: 3px var(--inset);
+  font-size: .92rem;
+  font-weight: 650;
+  margin-bottom: var(--gap);
+}
+#notice button { margin-left: auto; flex: none; }
+#overview {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: 1.08fr 1fr;
+  grid-template-areas: "note assessment" "care task" "recent recent";
+  align-items: start;
+}
+#nursing-note { grid-area: note; }
+#assessment { grid-area: assessment; }
+#follow-up { grid-area: task; }
+#care { grid-area: care; }
+#recent { grid-area: recent; }
+.workspace section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 1px 2px #1d304807;
+}
+.heading {
+  padding: 3px var(--inset);
+  min-height: 46px;
+  border-bottom: 1px solid var(--line);
+}
+h2 { font-size: 1.04rem; gap: 8px; }
+h2 svg { color: #476c91; }
+.heading button { flex: none; }
+.meta, .heading time { font-size: .86rem; font-weight: 550; text-align: right; }
+.meta time { font-size: inherit; }
+.note-body, .empty, .intake-link { padding: 13px var(--inset); }
+.note-body, dd { white-space: pre-line; }
+.note-body { line-height: 1.56; }
+.empty { font-size: .92rem; }
+table { border-spacing: 0; width: 100%; table-layout: fixed; font-size: .93rem; }
+th, td { padding: 10px 9px; text-align: left; vertical-align: top; }
+th:first-child { width: 26%; padding-left: var(--inset); }
+th:last-child, td:last-child { padding-right: var(--inset); }
+th { font-weight: 630; }
+thead th, h3 { background: #f4f7fb; color: #445c75; font-size: .84rem; }
+thead th { padding-block: 7px; }
+tbody th, td { border-top: 1px solid var(--line); }
+td { color: var(--muted); }
+td.latest { color: var(--ink); font-weight: 520; }
+td strong { font-size: 1.08rem; color: var(--plum); font-weight: 730; }
+td time, th time { display: inline-block; font-size: .82rem; font-weight: 500; }
+td time { margin-left: 7px; }
+th time { margin-left: 3px; }
+.updated td.latest, details.updated summary { background: var(--wash); }
+.legend { padding: 7px var(--inset); border-top: 1px solid var(--line); font-size: .83rem; }
+.task { padding: 12px var(--inset); gap: 15px; }
+.task strong, .task time, #follow-up svg { color: var(--plum); }
+.task strong { font-size: 1.07rem; border-right: 1px solid #dfd4dc; padding-right: 15px; }
+.task span { display: block; font-size: .85rem; color: var(--muted); }
+.task .overdue { color: var(--plum); margin-left: auto; font-weight: 680; }
+.task + .task, dl div + div, details + details { border-top: 1px solid var(--line); }
+dl div { display: grid; grid-template-columns: 31% 1fr; gap: 14px; padding: 10px var(--inset); }
+dt { color: #435971; font-weight: 600; font-size: .92rem; }
+dt time { display: block; font-size: .82rem; font-weight: 500; }
+dd { font-size: .94rem; }
+h3 { font-size: .92rem; padding: 10px var(--inset); letter-spacing: 0; }
+details { font-size: .94rem; }
+summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  list-style: none;
+  padding: 11px var(--inset);
+  cursor: pointer;
+}
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border: solid #496887;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+  margin: 0 2px;
+  flex: none;
+}
+details[open] summary::before { transform: rotate(45deg); }
+summary:hover, details[open] summary { background: #f4f7fb; }
+summary b { font-weight: 580; }
+summary time { min-width: 5rem; max-width: 33%; }
+summary span { margin-left: auto; color: var(--muted); font-size: .86rem; }
+details button { margin: 0 var(--inset) 10px; }
+footer { text-align: center; font-size: .85rem; padding: 15px 0 23px; }
+
+@media (max-width: 960px) {
+  :root { --gap: 10px; --inset: 13px; }
+  #overview { grid-template-columns: minmax(0,1fr); grid-template-areas: "note" "assessment" "task" "care" "recent"; }
+  .masthead .wrap { min-height: 43px; }
+  .patient { padding: 12px 0; gap: 11px; }
+  h1 { font-size: 1.4rem; }
+  .tabs button { min-height: 38px; }
+  .heading { min-height: 39px; padding-block: 1px; }
+  .note-body, .empty, .task { padding-block: 10px; }
+  .note-body { font-size: .95rem; line-height: 1.47; }
+  #notice { padding-block: 1px; }
+  th, td { padding-block: 8px; }
+  thead th { padding-block: 6px; }
+}
+@media (max-width: 520px) {
+  :root { --edge: 9px; --inset: 11px; }
+  .brand { font-size: 1.14rem; gap: 6px; }
+  .brand svg { width: 1.33rem; height: 1.33rem; }
+  .masthead p { font-size: .78rem; }
+  #initials { display: none; }
+  .patient { gap: 7px; }
+  .identity { flex: 1 0 auto; }
+  h1 { font-size: 1.24rem; }
+  .identity p, .unit, .meta, .heading time { font-size: .81rem; }
+  .tabs { justify-content: space-between; gap: 6px; }
+  .tabs button { padding-inline: 1px; font-size: .88rem; }
+  #notice { font-size: .86rem; gap: 6px; }
+  #notice svg { display: none; }
+  h2 { font-size: .98rem; gap: 6px; }
+  th, td { padding-inline: 6px; font-size: .88rem; }
+  thead th { font-size: .82rem; }
+  th time, td time { display: block; margin: 2px 0 0; }
+  .task, summary { gap: 9px; }
+  .task strong { padding-right: 9px; font-size: 1rem; }
+  summary { font-size: .87rem; }
+  summary time { min-width: 4.4rem; }
+  summary span { font-size: .8rem; }
+  dl div { gap: 8px; }
+}
+@media (max-width: 360px) {
+  .patient { align-items: flex-start; }
+  .unit strong { font-size: .78rem; }
+  .heading h2 svg { display: none; }
+  summary { flex-wrap: wrap; }
+  .tabs button { font-size: .8rem; }
+  .task { flex-wrap: wrap; }
+}

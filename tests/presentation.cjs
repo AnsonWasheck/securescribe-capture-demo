@@ -73,8 +73,9 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     await click('#documentation-nav');
     await click('#sample-refusal');
     assert.match(await el('#update-note').inputValue(),/declined|refused/i);
-    await click('#review-note-button');
-    await wait('#save-review');
+    await click('[data-save]');
+    await wait('.note-review');
+    assert.match(await el('.review-text').innerText(),/declined/i);
     assert.deepEqual(errors,[]);
     console.log('Clean replay link, Quill, snapshot, reset and medication example passed.');
   } catch(error) {

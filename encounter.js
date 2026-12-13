@@ -74,3 +74,13 @@ export function reviewData(note, text, turns) {
     omittedSafety:parse(text).safety.filter(value=>!note.includes(value))
   };
 }
+
+// Keep the nurse's observations exactly as typed, even if the audio contains
+// the same words. Changes to one source never rewrite the other one.
+export function draftFromSources({transcript, typedText, intake},turns,patient,priorRating) {
+  if (intake) {
+    if (typedText.trim()) return Intake.reviewedText(typedText,intake.values);
+    return Intake.fields.map(([key,label])=>label+': '+intake.values[key]).join('\n');
+  }
+  return [draftFromTranscript(transcript,turns,patient,priorRating),typedText].filter(Boolean).join('\n\n');
+}

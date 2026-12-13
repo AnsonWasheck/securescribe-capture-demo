@@ -60,7 +60,7 @@ export function createChecklist(root, patient, chart, turns, select, time) {
     root.append(section);
   }
   const caption = reference
-    ? (reference.intakeNoteId?'Intake assessment':'Reference assessment')+' · '+
+    ? (reference.intakeNoteId?'From admission intake':'From sample chart')+' · '+
       new Date(reference.date+'T12:00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})+', '+
       window.SecureScribeEngine.formatTime(reference.time)
     : 'No baseline recorded before this encounter';
@@ -73,6 +73,10 @@ export function createChecklist(root, patient, chart, turns, select, time) {
     update(lines, completed, text) {
       const parsed = transcriptFindings(text,turns);
       findings = parsed.findings;
+      for (const item of criteria) {
+        const value = Intake.namedFindings(text,[item.label,...(item.aliases || [])])[0];
+        if (value && !findings.has(item.id)) findings.set(item.id,{...value,sourceEnd:value.sourceStart+value.value.length});
+      }
       for (const {key,label,prior,status,result,button} of evidenceRows) {
         const finding = findings.get(key);
         result.hidden = !finding;

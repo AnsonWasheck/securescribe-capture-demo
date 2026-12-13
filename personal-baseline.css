@@ -1,0 +1,54 @@
+.pb-heading {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pb-trigger,.pb-dialog button {
+  font:600 .88rem/1.3 'DM Sans',system-ui,sans-serif;cursor:pointer;
+  border:0;border-radius:7px;color:#185b75;background:transparent;padding:8px 12px;
+}
+.pb-trigger {font-size:.825rem;margin:-5px 0;padding:7px 10px}
+.pb-trigger:hover,.pb-dialog button:hover:enabled {background:#e5eff2}
+.pb-dialog {
+  padding:0;width:min(540px,calc(100vw - 24px));max-height:calc(100dvh - 28px);
+  border:1px solid #d7ccc0;border-radius:14px;background:#fffdf9;color:#253b3c;
+  box-shadow:0 16px 64px #1e2f3440;overflow:hidden;--pb-inset:clamp(14px,4vw,24px);
+}
+.pb-dialog::backdrop {background:#192f3a65}
+.pb-dialog form {display:flex;flex-direction:column;max-height:calc(100dvh - 32px);margin:0}
+.pb-dialog header,.pb-dialog footer {padding:16px var(--pb-inset);background:#fbf8f4}
+.pb-dialog header {border-bottom:1px solid #e1d8cd}
+.pb-dialog p,.pb-dialog h2 {margin:0;overflow-wrap:anywhere}
+.pb-dialog header p,.pb-dialog small {color:#695f54;font-size:.825rem;font-weight:450}
+.pb-dialog h2 {font-size:1.3rem;letter-spacing:-.03em;margin:2px 0}
+.pb-dialog :focus-visible {outline:2px solid #25758a;outline-offset:2px}
+.pb-list {overflow:auto;overscroll-behavior:contain;padding:16px var(--pb-inset);display:grid;gap:14px}
+.pb-dialog fieldset {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;
+  min-width:0;border:0;margin:0;padding:0;
+}
+.pb-dialog fieldset + fieldset {border-top:1px solid #e1d8cd;padding-top:14px}
+.pb-dialog legend {float:left;padding:0;overflow-wrap:anywhere;color:#245563;font-weight:650}
+.pb-dialog .pb-tools {display:flex;align-items:center;gap:2px}
+.pb-tools button {min-height:34px;font-size:.825rem;padding:6px 9px}
+.pb-tools button:disabled {opacity:.35;cursor:default}
+.pb-tools .pb-remove {color:#914437}
+.pb-dialog .pb-removed legend {color:#695f54;font-size:.88rem}
+.pb-removed label,.pb-removed button:disabled,.pb-removed button[aria-label] {display:none}
+.pb-dialog label {display:block;grid-column:1/-1;font-size:.875rem;font-weight:600}
+.pb-dialog label small {margin-left:5px}
+.pb-dialog input,.pb-dialog textarea {
+  display:block;margin-top:4px;width:100%;min-width:0;resize:vertical;padding:8px 10px;
+  font:400 1rem/1.4 'DM Sans',system-ui,sans-serif;color:#253b3c;
+  border-radius:7px;border:1px solid #cfc6bb;background:#fff;scroll-margin-block:12px;
+}
+.pb-dialog footer {display:flex;align-items:center;justify-content:end;gap:6px;flex-wrap:wrap;border-top:1px solid #e1d8cd}
+.pb-dialog .pb-add {margin-right:auto;padding-inline:4px}
+.pb-dialog .pb-save {color:#fff;background:#185b75;min-height:40px;padding:10px 16px}
+.pb-dialog .pb-save:hover:enabled {background:#10475e}
+.pb-error {width:100%;color:#914437;font-size:.88rem}
+.pb-error:empty {display:none}
+@media (pointer:coarse) {
+  .pb-trigger,.pb-dialog button {min-height:44px}
+}
+@media (max-width:420px) {
+  .pb-dialog header,.pb-dialog footer {padding-block:12px}
+  .pb-dialog button {padding-inline:8px}
+  .pb-dialog .pb-add {padding-inline:0}
+}

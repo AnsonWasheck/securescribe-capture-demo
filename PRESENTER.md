@@ -6,6 +6,17 @@
 
 Share the worklist at normal browser zoom. Let the director know the patients, recording, clock and chart connection are simulated. Use only fictional details. The demo never turns on the microphone. Open a fresh link or use **Reset demo** before each call.
 
+## Optional side-by-side chart demonstration
+
+Before sharing, choose **Open Chartside** in the worklist header. Place SecureScribe on the left and Chartside on the right. Share the screen containing both windows in Zoom and keep unrelated content off that screen. If the browser blocks the popup, the sample EHR drawer is still available after approval.
+
+1. Point out the 5:45 AM baseline of 4/10 in both windows. The right-hand chart has no new value yet.
+2. Start Evan’s reassessment. Choose **Document manually** while the waveform is moving. Type “Mood is anxious.” The recording continues. The typed observation and the conversation will appear in one draft.
+3. Pause at **Review note**. Point out that the chart still shows the earlier entry. Add sample care and select **Plan reassessment**.
+4. Click **Approve and save** once. Chartside shows the new nursing note and the 7/10 assessment at 6:45, the approval at 6:48, and the follow-up at 7:15. The director can see the result without the nurse switching windows or entering it twice.
+
+Describe this as a simulation of one possible handoff to a chart. The nurse approves inside this demo. In an actual deployment, where a nurse reviews, signs and files the documentation would depend on the receiving system and facility workflow.
+
 ## Presenter notes
 
 | Time | Show | Say |
@@ -30,7 +41,7 @@ Observe whether they identify the first action in five seconds and finish in abo
 ## If the director asks
 
 - **Interrupted mid-note?** Pause, go back to the worklist and select Nina. Return to Evan and resume. Drafts are local to the current browser session.
-- **Patient declines recording?** Start Maya’s intake and choose **No**. Use the admission sample to explore all 38 items. Recording consent stays with that fictional patient.
+- **Patient declines recording?** Start Maya’s intake and choose **No**. Use the admission sample to explore all 38 items. Recording consent stays with that fictional patient. After approval, use **Start another note** to document again. With consent, **Simulated capture** and **Document manually** open the same workspace. A refusal leaves only typing available.
 - **What if the transcript is wrong?** Change “Seven” to “Five” in Evan’s transcript and check the finding before approval. An approved note can be corrected from the timeline.
 - **What about the next shift?** Open Evan’s 7:15 task from handoff. A second linked assessment closes that task and keeps the earlier history.
 - **What else can nurses try?** Ask Quill what helps Evan, view Nina’s previous notes or select Nina’s manual medication-refusal example. Manual samples start only on request.

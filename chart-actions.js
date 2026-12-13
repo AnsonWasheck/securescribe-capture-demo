@@ -1,5 +1,5 @@
-import {context, prepareManualIntake, saveCapture} from './chart-capture.js';
-import {draftFromTranscript, reviewData} from './encounter.js';
+import {context, saveCapture} from './chart-capture.js';
+import {draftFromSources, reviewData} from './encounter.js';
 
 const store = window.ShiftStore;
 const engine = window.SecureScribeEngine;
@@ -57,6 +57,9 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
   const edit = get('[data-edit]');
   const original = draft?.review;
   let sourceText = original?.text ?? correction?.sourceText;
+  let generatedBefore = original?.generatedBefore ?? (correction && !intake ? draftFromSources({
+    transcript:correction.transcript ?? correction.sourceText, typedText:correction.typedText || ''
+  },turns,patient,prior?.value) : '');
   let careAdded = original?.careAdded ?? false;
   let changed = original?.changed ?? Boolean(correction);
   const resolved = correction && chart.entries.some(e=>e.followUpTo===correction.id);
@@ -64,10 +67,7 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
   plan.disabled = clock.disabled = Boolean(resolved);
   clock.value = original?.due ?? correction?.followUp?.dueAt?.slice(11,16) ?? timeChoice;
   editor.value = original?.note ?? correction?.approvedNote ?? '';
-  manual.hidden = Boolean(correction);
-  manual.href = store.documentLink(patient.id,{mode:'manual', followUp});
-  manual.addEventListener('click',()=>{pause();persist();prepareManualIntake();});
-  get('.review-meta').textContent = [patient.name, engine.formatTime(time), intake ? 'Admission' : 'Reassessment'].join('  ·  ');
+  get('.review-meta').textContent = [patient.name, engine.formatTime(time), intake ? 'Admission' : followUp ? 'Reassessment' : 'Nursing note'].join('  ·  ');
   care.hidden = intake;
   get('.review-plan').hidden = intake;
 
@@ -100,9 +100,22 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
       }
       current.facts = [];
       current.personalizedFindings = sample.intake.criteria;
-      current.safety = ['si','harm','selfHarm','safety'].map(key=>sample.intake.values[key]).filter(Boolean);
+      const verified = ['si','harm','selfHarm','safety'].map(key=>sample.intake.values[key]).filter(Boolean);
+      const other = DemoRecognition.parse(sample.typedText).safety.filter(line=>!verified.some(value=>line.endsWith(': '+value)));
+      current.safety = [...new Set([...verified,...other])];
     } else {
-      check('Anxiety rating', rating?.value, Boolean(rating));
+      if (rating || engine.requiresAnxiety(task)) check('Anxiety rating', rating?.value, Boolean(rating));
+      const other = facts.filter(f=>!['anxiety','coping','response','action','prn'].includes(f.key));
+      for (const fact of other) check(fact.label, fact.value, true);
+      if (sample.typedText) {
+        for (const item of Intake.currentCriteria(store.read(patient.id))) {
+          const field = Intake.namedFindings(sample.typedText,[item.label,...(item.aliases || [])])[0];
+          if (field && current.note.includes(field.value) && !current.personalizedFindings.some(f=>f.key===item.id)) {
+            current.personalizedFindings.push({key:item.id,label:item.label,value:field.value,evidence:field.evidence});
+          }
+        }
+        if (!current.request) current.request = current.note.match(/(?:^|(?<=[.!?\n])\s*)[^.!?\n]*?\b(?:requests?|requested|asks? for|asked for|would like)\b[^.!?\n]*[.!?]?/i)?.[0].trim() || '';
+      }
       if (prior && rating) check('Baseline comparison', prior.value+' → '+rating.value,true);
       const patientQuote = [...current.note.matchAll(/“([^”]+)”/g)].some(([,words]) =>
         sample.text.split('\n').some(line=>line.startsWith('Patient:') && line.includes(words)));
@@ -112,7 +125,7 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
       const response = facts.some(f=>f.kind==='response');
       check('Intervention',null,intervention);
       check('Patient response',null,response);
-      care.hidden = (intervention && response) || current.note.includes(exampleCare);
+      care.hidden = !rating || intervention || response || current.note.includes(exampleCare);
     }
     clock.hidden = !plan.checked;
     current.due = plan.checked ? clock.value : null;
@@ -121,8 +134,8 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
     let issue = '';
     if (!current.note.trim()) issue = 'Enter a note before saving.';
     else if (!intake && conflict) issue = 'Check the conflicting findings. Keep only the current rating in the note.';
-    else if (!intake && mismatch) issue = 'The rating differs from the transcript. Check the source and correct the rating.';
-    else if (!intake && !rating && (engine.requiresAnxiety(task) || plan.checked || current.sourceRating)) issue = 'Check the source and document the current anxiety rating before saving this reassessment.';
+    else if (!intake && mismatch) issue = 'The rating differs from the source. Check the source and correct the rating.';
+    else if (!intake && !rating && (engine.requiresAnxiety(task) || current.sourceRating)) issue = 'Check the source and document the current anxiety rating before saving this reassessment.';
     else if (plan.checked && (!clock.value || clock.value<=time)) issue = 'Choose a follow-up time after this assessment.';
     else if (needsSafety && !safety.checked) issue = 'Check the safety wording before you approve this note.';
     else if (!intake && omittedSafety.length) issue = 'Safety wording is missing. Check the source and include it in the note.';
@@ -137,15 +150,17 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
     pause();
     const sample = getSample();
     if (sample.text !== sourceText || intake) {
-      const generated = intake ? Intake.fields.map(([key,label])=>label+': '+sample.intake.values[key]).join('\n')
-        : draftFromTranscript(sample.text,turns,patient,prior?.value);
+      const generated = draftFromSources(sample,turns,patient,prior?.value);
       if (!intake && changed && sourceText && editor.value) {
-        // Keep deliberate nursing edits when the original conversation changes.
-        const old = draftFromTranscript(sourceText,turns,patient,prior?.value);
-        if (editor.value.startsWith(old)) editor.value = generated + editor.value.slice(old.length);
-        // A handwritten draft can mention the same number for several
-        // reasons. Let the reviewer reconcile mismatches explicitly.
+        // Rebuild only the untouched part. Keep deliberate nurse edits intact.
+        if (generatedBefore && editor.value.startsWith(generatedBefore)) {
+          editor.value = generated + editor.value.slice(generatedBefore.length);
+        } else if (sample.typedText && !editor.value.includes(sample.typedText) &&
+            !sourceText.includes(sample.typedText)) {
+          editor.value += '\n\n' + sample.typedText;
+        }
       } else editor.value = generated + (careAdded ? '\n\n'+exampleCare : '');
+      generatedBefore = generated;
       sourceText = sample.text;
       safety.checked = false;
     }
@@ -167,7 +182,6 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
     review.hidden = true;
     root.classList.remove('reviewing');
     workspace.hidden = panel.hidden = false;
-    manual.hidden = Boolean(correction);
     back.hidden = true;
     title.textContent = originalTitle;
     save.textContent = intake ? 'Review intake' : 'Review note';
@@ -208,7 +222,7 @@ export function attachReview({root, turns, getSample, persist, pause, controls, 
   });
   return {
     resume: () => { if (original?.open) showReview(); },
-    snapshot: () => ({open:!review.hidden, text:sourceText, note:editor.value, planned:plan.checked,
+    snapshot: () => ({open:!review.hidden, text:sourceText, generatedBefore, note:editor.value, planned:plan.checked,
       due:clock.value, careAdded, changed})
   };
 }

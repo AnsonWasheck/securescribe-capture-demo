@@ -234,6 +234,7 @@ picker.addEventListener("change", () => {
   selected = store.getPatient(picker.value);
   history.replaceState(history.state, "", "handoff.html?patient=" + encodeURIComponent(selected.id));
   render();
+  window.Chartside?.publish("switch");
 });
 
 byId("handoff-comments").addEventListener("input", event => {
@@ -310,3 +311,4 @@ window.addEventListener("pageshow", event => { if (event.persisted) render(); })
 window.addEventListener("storage", event => { if (event.key === store.key) render(); });
 store.advanceTo("07:00");
 render();
+window.Chartside?.publish("switch");

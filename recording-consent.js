@@ -1,4 +1,4 @@
-import {context, prepareManualIntake} from './hero-assets/chart-capture.js';
+import {context} from './hero-assets/chart-capture.js';
 const store = window.ShiftStore;
 const query = new URLSearchParams(location.search);
 const patient = store.getPatient(query.get('patient'));
@@ -10,22 +10,20 @@ const status = document.getElementById('consent-status');
 
 document.getElementById('consent-patient').textContent = patient.name + ' · Room ' + patient.room;
 gate.querySelector('[data-consent-worklist]').href = './?patient=' + encodeURIComponent(patient.id);
-const {scenario, correction, followUp} = context;
+const {scenario, correction} = context;
 const chart = store.read(patient.id);
 const resumeManualIntake = scenario === 'intake' && chart.draft?.text && !chart.intakeDraft?.capture;
-const encounterTitle = scenario === 'intake' ? 'Admission intake' : 'Baseline reassessment';
+const encounterTitle = scenario === 'intake' ? 'Admission intake' : context.followUp ? 'Baseline reassessment' : 'Nursing note';
 gate.querySelector('.consent-encounter-title').textContent = encounterTitle;
-function openManual() {
-  prepareManualIntake();
-  location.replace(store.documentLink(patient.id, {mode:'manual', followUp}));
-}
 
 function saveChoice(allowed) {
-  if (!store.write(patient.id, {recordingConsent: allowed}) && allowed) {
+  if (!store.write(patient.id, {recordingConsent: allowed})) {
     status.textContent = 'Could not save the recording choice in this browser.';
     return;
   }
-  if (allowed && !resumeManualIntake) openCapture(); else openManual();
+  if (resumeManualIntake) {
+    location.replace(store.documentLink(patient.id,{mode:'manual',resume:1}));
+  } else openCapture();
 }
 
 function loadCaptureStyles() {
@@ -57,7 +55,7 @@ async function openCapture() {
     workspace.hidden = false;
     gate.hidden = true;
     document.title = encounterTitle + ' · SecureScribe';
-    const entryFocus = workspace.querySelector('.note-review:not([hidden]) h2') || workspace.querySelector('[data-view="full"] [data-capture-editor]') || document.getElementById('capture-title');
+    const entryFocus = workspace.querySelector('.note-review:not([hidden]) h2') || workspace.querySelector('.inline-note:not([hidden]) textarea') || workspace.querySelector('[data-view="full"] [data-capture-editor]') || document.getElementById('capture-title');
     entryFocus?.focus({preventScroll: true});
   } catch {
     gate.hidden = false;
@@ -84,6 +82,8 @@ if (context.invalid) {
   gate.hidden = false;
   yes.disabled = false;
   no.disabled = false;
+} else if (resumeManualIntake) {
+  location.replace(store.documentLink(patient.id,{mode:'manual',resume:1}));
 } else {
-  openManual();
+  openCapture();
 }

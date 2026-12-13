@@ -12,6 +12,12 @@ Open Evan Brooks, start the reassessment and let the simulated capture finish. S
 
 Maya demonstrates recording consent and the full intake. Nina has history and a general manual note with a medication-refusal sample. Try a different patient midway through a note, then return to resume the draft. Use **Reset demo** to restore the initial shift.
 
+## Show both sides of approval
+
+Choose **Open Chartside** before the reassessment to place a simulated inpatient chart beside SecureScribe. A same-origin browser channel pairs the second window with this session. The chart follows patient selection, approved notes and corrections, including after a page transition. It has no write controls. The worklist’s sample chart drawer remains available without opening another window.
+
+New typed notes open directly in encounter capture. **Document manually** expands a separate text area under the waveform and leaves playback running. The timeline preserves the transcript and nurse’s original observations separately. A recording refusal removes the recording controls. **Start another note** follows every approval and keeps existing follow-ups intact. The previous editor remains available for legacy drafts and corrections.
+
 ## Run and test
 
 Use Node.js 22.12 or later. Run `node serve.mjs 4180` and open [the local worklist](http://127.0.0.1:4180/). Restart that server after changing source files. The static build alone is `node build.mjs`. It has no runtime package dependencies.
@@ -22,6 +28,7 @@ For browser checks, make Playwright and Chromium available in a development envi
 node --test tests/*.test.mjs
 node tests/walkthrough.cjs
 node tests/encounters.cjs
+node tests/combined.cjs
 node tests/followup.cjs
 node tests/presentation.cjs
 ```

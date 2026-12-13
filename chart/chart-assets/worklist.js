@@ -91,9 +91,14 @@ function linkedNotes(entry, state) {
 function noteSource(entry) {
   const source = (title, text) => '<details class="intake-read-section"><summary>' + title +
     '</summary><p class="history-full">' + safe(text) + '</p></details>';
-  const transcript = entry.sourceText && (entry.captureScenario || entry.sourceText !== entry.approvedNote);
+  const typed = entry.typedText?.trim() ? entry.typedText : "";
+  // Only older recordings kept the transcript in the combined source field.
+  const transcript = entry.transcript ?? (entry.captureScenario && !typed ? entry.sourceText : "");
+  const legacyText = !entry.captureScenario && !typed && !transcript && entry.sourceText && entry.sourceText !== entry.approvedNote;
   const original = entry.originalSource && entry.originalSource !== entry.sourceText;
-  return (transcript ? source(entry.captureScenario ? "Source transcript" : "Source text", entry.sourceText) : "") +
+  return (transcript?.trim() ? source("Source transcript", transcript) : "") +
+    (typed ? source("Nurse-entered text", typed) : "") +
+    (legacyText ? source("Source text", entry.sourceText) : "") +
     (original ? source("Source before correction", entry.originalSource) : "");
 }
 
@@ -170,6 +175,9 @@ byId("patient-timeline").addEventListener("click", event => {
   if (button) openPreview(button.dataset.ehr);
 });
 byId("preview-saved").addEventListener("click", () => openPreview(query.get("entry")));
+for (const id of ["open-chartside", "preview-chartside"]) {
+  byId(id).addEventListener("click", () => window.Chartside.open());
+}
 
 function renderSnapshot(state) {
   const profile = PatientContext.read(selected.id, state);
@@ -211,12 +219,17 @@ function renderPatients() {
   }).join("");
 }
 
+function isSimulatedCapture(href) {
+  const target = new URL(href, location.href);
+  return target.pathname.endsWith("/capture.html") && target.searchParams.get("mode") !== "manual";
+}
+
 function renderConfirmation(entry, tasks) {
   const task = tasks.find(task => task.entryId === entry.id);
   byId("next-action").dataset.state = "saved";
   byId("action-icon").innerHTML = checkIcon;
-  byId("action-title").textContent = "Nursing note saved";
-  byId("saved-time").textContent = byId("worklist-date").textContent;
+  byId("action-title").textContent = entry.intake ? "Admission intake saved" : "Nursing note saved";
+  byId("saved-time").textContent = entry.savedTime ? engine.formatTime(entry.savedTime) : byId("worklist-date").textContent;
   byId("action-context").innerHTML = '<dl class="saved-updates">' +
     '<div><dt>Patient timeline</dt><dd>Updated</dd></div>' +
     '<div><dt>Shift handoff</dt><dd>Updated</dd></div>' +
@@ -227,6 +240,13 @@ function renderConfirmation(entry, tasks) {
   button.innerHTML = "Review handoff" + arrowIcon;
   byId("documentation-nav").hidden = true;
   byId("preview-saved").hidden = false;
+
+  // Starting an independent note must leave any planned reassessment open.
+  const fresh = store.actionLink(selected.id);
+  byId("new-capture").hidden = !isSimulatedCapture(fresh);
+  byId("new-capture").href = fresh;
+  byId("new-manual").href = store.documentLink(selected.id, { mode: "manual" });
+  byId("new-note").hidden = false;
   return task;
 }
 
@@ -236,7 +256,8 @@ function renderTask(state, task, draft) {
   const anxiety = source?.followUp?.key === "anxiety";
   const due = task && (!task.dueAt || new Date(task.dueAt) <= store.now());
   const href = draft?.href || store.actionLink(selected.id, task?.entryId);
-  const isCapture = href.includes("capture.html");
+  const isCapture = isSimulatedCapture(href);
+  byId("new-note").hidden = true;
   let title, message, action;
   if (draft) {
     title = "Unfinished documentation";

@@ -116,12 +116,14 @@ export function createIntakeChecklist(root, chart, turns, select, preview, onCha
       const {capture,...form}=draft;
       return {values:{...values},criteria:Intake.draftCriteria(values,tracked,draft),form};
     },
-    update(lines,completed) {
-      const labeled=Intake.suggestions([...lines].join('\n'),[]);
+    update(lines,completed,text,typedText='') {
+      const labeled=Intake.suggestions(text,[]);
+      const typed=Intake.suggestions(typedText,[]);
       for (const row of fieldRows) {
         const turn=row.source;
         row.hasSource=completed.has(turn.id) && lines.has(turn.speaker+': '+turn.text);
-        row.match=row.hasSource ? Intake.exampleValues[row.label] : (labeled[row.key] || '');
+        row.hasSource = row.hasSource && !typed[row.key];
+        row.match=typed[row.key] || (row.hasSource ? Intake.exampleValues[row.label] : labeled[row.key] || '');
         renderRow(row);
       }
       refreshCount();

@@ -31,21 +31,22 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.equal(await editor.inputValue(),paused);
     await click('[data-worklist]');
     await select(1123);
-    // Hold just the manual editor back. A static link to the root would
-    // otherwise clear the run if clicked before JavaScript sets its target.
+    await click('#documentation-nav');
+    await wait('#update-note');
+    assert.ok(page.url().includes('capture.html'));
+    await el('#update-note').fill('Nina is reading a book.');
+    // A static link to the root could clear the run if clicked before
+    // worklist.js has set the patient-specific navigation targets.
     let release;
     const delayed = new Promise(resolve=>{release=resolve;});
-    await page.route('**/chart-assets/documentation.js',async route=>{
+    await page.route('**/chart-assets/worklist.js',async route=>{
       await delayed;
       await route.continue();
     },{times:1});
-    await click('#documentation-nav');
-    await el('#update-note').waitFor({state:'attached'});
-    assert.ok(await el('#update-note').evaluate(input=>Boolean(input.closest('[inert]'))));
+    await click('[data-worklist]');
+    await el('#document-care').waitFor({state:'attached'});
+    assert.ok(await el('#document-care').evaluate(input=>Boolean(input.closest('[inert]'))));
     release();
-    await wait('#patient-name:not(:empty)');
-    await el('#update-note').fill('Nina is reading a book.');
-    await click('#overview-link');
     await select(1086);
     assert.match(await text('#document-care'),/Resume/);
     await click('#document-care');
@@ -80,7 +81,7 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.equal(saved.facts.find(f=>f.key==='anxiety').value,'5/10');
     assert.ok(!saved.followUp);
     assert.ok(!saved.facts.some(f=>['intervention','response'].includes(f.kind) || f.key==='mood'));
-    assert.equal((await chart('SS-1123')).draft.text,'Nina is reading a book.');
+    assert.equal((await chart('SS-1123')).captures.new.typedText,'Nina is reading a book.');
     await click('#preview-saved');
     assert.match(await text('#ehr-preview'),/5\/10/);
     assert.doesNotMatch(await text('#ehr-preview'),/7\/10|7:15/);
@@ -95,16 +96,16 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
     assert.equal((await chart()).entries.length,2);
     assert.equal(await page.evaluate(()=>sessionStorage.getItem('securescribe-brown-chart-v1')),'preserve');
     await click('#documentation-nav');
-    await wait('#patient-name:not(:empty)');
+    await wait('#capture-patient-name:not(:empty)');
     await el('#update-note').focus();
     assert.equal(await el('#update-note').inputValue(),'');
     const paragraph = 'Patient reports anxiety 7/10. Pacing in the hall. Mood is anxious. Reports poor sleep. Denies current thoughts of suicide. Reading in the lounge.';
     await el('#update-note').fill(paragraph);
-    await click('#review-note-button');
-    await wait('#confirm-safety');
-    assert.ok(await el('#save-review').isDisabled());
-    await click('#confirm-safety');
-    await click('#save-review');
+    await click('[data-save]');
+    await wait('[data-confirm]');
+    assert.ok(await el('[data-save]').isDisabled());
+    await click('[data-confirm]');
+    await click('[data-save]');
     await wait('#preview-saved');
     const manual = (await chart()).entries.at(-1);
     for (const key of ['behavior','mood','anxiety','sleep']) assert.ok(manual.facts.some(f=>f.key===key),key);
@@ -117,20 +118,23 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
       await click('#document-care');
       await click('#consent-'+choice);
       if (choice==='no') {
-        await wait('#patient-name:not(:empty)');
+        await wait('#capture-patient-name:not(:empty)');
         await wait('#update-note');
         await click('#type-sample-note');
-        await click('#review-note-button');
-        await wait('#confirm-safety');
-        await click('#confirm-safety');
-        await click('#save-review');
+        await click('[data-save]');
+        await wait('[data-confirm]');
+        await click('[data-confirm]');
+        await click('[data-save]');
         await wait('#preview-saved');
       } else {
         await wait('#record');
+        await click('[data-manual]');
+        await el('#update-note').fill('Maya requested a sketchbook after dinner.');
         if (!await el('#finish').isVisible()) await click('#record');
         await click('#finish');
         await click('[data-save]');
         await wait('[data-confirm]');
+        assert.match(await text('.review-text'),/sketchbook after dinner/);
         assert.ok(await el('[data-save]').isDisabled());
         await click('[data-confirm]');
         await approve();
@@ -139,7 +143,28 @@ const base = process.env.DEMO_URL || 'http://127.0.0.1:4180/';
       assert.equal(maya.recordingConsent,choice==='yes');
       assert.ok(maya.intake);
       assert.equal(Object.values(maya.intake.values).filter(Boolean).length,38);
-      console.log('38-item intake with consent '+choice+' passed.');
+      await wait('#new-manual');
+      assert.equal(await el('#new-capture').isVisible(),choice==='yes');
+      await click(choice==='yes' ? '#new-capture' : '#new-manual');
+      await wait('#capture-patient-name');
+      assert.equal(await el('#record').isVisible(),choice==='yes');
+      if (choice==='yes') {
+        await click('#record');
+        await click('#finish');
+        assert.match(await text('[data-baseline-row=anxiety]'),/4\/10/);
+      } else {
+        assert.ok(!await el('.capture-signal').isVisible());
+        assert.match(await text('.consent-indicator'),/declined/);
+        await el('#update-note').fill('Maya reports anxiety 3/10. Read a book this evening.');
+      }
+      await click('[data-save]');
+      await approve();
+      const updated = await chart('SS-1042');
+      assert.equal(updated.intake.entryId,maya.intake.entryId);
+      assert.equal(updated.entries.length,maya.entries.length+1);
+      assert.notEqual(updated.entries.at(-1).id,maya.intake.entryId);
+      assert.equal(updated.entries.at(-1).facts.find(f=>f.key==='anxiety').value,'3/10');
+      console.log('38-item intake and subsequent documentation with consent '+choice+' passed.');
     }
     assert.deepEqual(errors,[]);
   } catch(error){

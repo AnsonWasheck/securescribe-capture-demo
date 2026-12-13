@@ -17,7 +17,8 @@ const firstCheck = task?.source === 'Sample chart';
 const timeString = date => date.toTimeString().slice(0,5);
 const time = correction?.time || draft?.time || [timeString(store.now()), task?.followUp?.dueAt?.slice(11,16) || ''].sort().pop();
 export const context = {patient, chart, scenario, correction, followUp, task, draft, time, invalid,
-  isRepeat: Boolean(task && !firstCheck), play: !draft && !correction && query.get('play') === '1'};
+  isRepeat: Boolean(task && !firstCheck), startTyping:query.get('mode') === 'manual',
+  play: !draft && !correction && query.get('play') === '1' && query.get('mode') !== 'manual'};
 let committed = false;
 
 export function persistCapture(data) {
@@ -34,21 +35,6 @@ export function persistCapture(data) {
   }
 }
 
-export function prepareManualIntake() {
-  if (scenario !== 'intake' || correction) return;
-  const state = store.read(patient.id);
-  const pending = state.intakeDraft?.capture;
-  if (!pending || state.intake) return;
-  const {capture, ...form} = state.intakeDraft;
-  const captures = {...state.captures};
-  delete captures[draftKey];
-  const populated = Object.fromEntries(Object.entries(pending.values).filter(([,v])=>v));
-  committed = store.write(patient.id, {
-    captures, draft:{...state.draft, text:pending.text, time, date:store.today(), manual:true,updatedAt:new Date().toISOString()},
-    intakeDraft:{...form, values:{...populated, ...form.values}}
-  });
-}
-
 export function saveCapture(sample, review) {
   const state = store.read(patient.id);
   const prior = state.entries.find(e=>e.id === correction?.id);
@@ -61,12 +47,13 @@ export function saveCapture(sample, review) {
   const facts = review.facts.map(f=>({...f,date,time}));
   const entry = engine.makeUpdateEntry({
     text, date, time, facts, narrative:[text], enteredAt: prior?.enteredAt || at,
-    source:'Reviewed sample capture', followUpTo:followUp,
+    source:sample.transcript.trim() ? 'Reviewed sample capture' : 'Manual note', followUpTo:followUp,
     followUp: review.due ? {dueAt:date+'T'+review.due, owner:'Assigned nurse'} : null
   });
-  if (entry.followUp) entry.followUp.key = 'anxiety';
+  if (entry.followUp) entry.followUp.key = review.rating ? 'anxiety' : 'general';
   Object.assign(entry,{
     patientId:patient.id, captureScenario:scenario, captureTitle:prior?.captureTitle || sample.title,
+    transcript:sample.transcript, typedText:sample.typedText, manual:!sample.transcript.trim(),
     captureCompletedTurns:sample.completedTurns, sourceText:sample.text, approvedNote:text, verbatim:true,
     personalizedFindings:review.personalizedFindings, request:review.request, safety:review.safety
   });
@@ -75,6 +62,9 @@ export function saveCapture(sample, review) {
     entry.correctedAt = at;
     entry.originalSource = prior.originalSource || prior.sourceText;
   }
+  const after = new Date(date + 'T' + time);
+  after.setMinutes(after.getMinutes()+3);
+  entry.savedTime = prior ? timeString(store.now()) : [timeString(store.now()),timeString(after)].sort().pop();
   const entries = prior ? state.entries.map(e=> e.id===prior.id ? entry : e) : [...state.entries,entry];
   const captures = {...state.captures};
   delete captures[draftKey];
@@ -85,10 +75,7 @@ export function saveCapture(sample, review) {
   }
   if (!store.write(patient.id,change)) return null;
   committed = true;
-  if (!prior) {
-    const after = new Date(date + 'T' + time);
-    after.setMinutes(after.getMinutes()+3);
-    store.advanceTo(timeString(after));
-  }
+  if (!prior) store.advanceTo(entry.savedTime);
+  window.Chartside?.publish(prior ? 'corrected' : 'saved',entry.id);
   return entry.id;
 }

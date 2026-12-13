@@ -1,0 +1,63 @@
+.with-typing .capture-signal {height:16%}
+.with-typing[data-view=full] .capture-signal {height:9%}
+.with-typing .dialogue-heading {min-height:34px}
+.with-typing .dialogue-heading button,.with-typing .dialogue-tools button {min-height:32px;font-size:.84rem}
+.with-typing .dialogue-tools {padding-bottom:2px}
+.with-typing .recent-summary,.with-typing .recent-turn q {font-size:1.03rem;line-height:1.36;letter-spacing:-.012em}
+.with-typing .recent-summary,.with-typing .recent-turn {margin:2px 0}
+.with-typing .recent-summary:has(+ .recent-turn:not([hidden])) {display:none}
+.with-typing .capture-recent {padding-bottom:6px}
+.with-typing[data-state=idle][data-view=split] .capture-recent {flex:none}
+.with-typing[data-state=idle] .recent-summary {display:none}
+.with-typing .dialogue-copy {padding-bottom:6px}
+.with-typing .dialogue-editor {font-size:.94rem;padding:7px 10px}
+.with-typing .dialogue-heading h3 {font-size:.94rem}
+.typed-only .capture-heading h2 {font-size:1.15rem}
+.consent-indicator.declined {color:#7e5828}
+.consent-indicator.declined::before {background:#b1804b}
+.inline-note {border-top:1px solid #ded6ca;display:flex;flex-flow:column;gap:6px;min-height:146px;
+  padding:10px var(--capture-inset) 14px;flex:1.5 1 0;background:#f7f4ee;border-radius:0 0 14px 14px}
+.typed-only .inline-note {border-top:none;padding-block:20px}
+.inline-heading {display:flex;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}
+.inline-heading label {font-weight:650;font-size:.96rem;color:#2b4a51}
+#typing-state,#typing-help,#manual-samples span {font-size:.8rem;line-height:1.38;color:#686258}
+[data-state=running] #typing-state {color:#286858}
+#update-note {font:inherit;font-size:1rem;line-height:1.45;flex:auto;width:100%;min-height:56px;border:1px solid #b8cabe;
+  border-radius:9px;background:#fffefa;padding:11px 13px;resize:none;color:#243e44;caret-color:#285e64}
+#update-note::placeholder {color:#737670}
+#typing-help {margin:0}
+#manual-samples {display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+#manual-samples button {color:#155b73;font-size:.85rem;padding:3px 0;min-height:28px;text-decoration:underline;text-decoration-color:#abc6cb;text-underline-offset:3px}
+#manual-samples button:hover {text-decoration-color:currentColor}
+.chart-actions [data-manual][aria-expanded=true] {color:#40655f}
+.review-list li strong {overflow-wrap:anywhere}
+@media(min-width:768px) and (max-height:810px) {
+  .with-typing .capture-signal {height:12%}
+  .inline-note {padding-block:6px 10px;gap:4px}
+  .with-typing:not([data-state=idle]) #typing-help {display:none}
+  .with-typing .recent-summary,.with-typing .recent-turn q {font-size:.98rem}
+}
+@media(max-width:767px),(pointer:coarse) and (max-width:1000px) {
+  .capture-workspace.with-typing {height:clamp(510px,64svh,720px)}
+  .capture-workspace.typed-only {height:clamp(360px,50svh,490px)}
+  .with-typing .inline-note {min-height:200px}
+  .with-typing .dialogue-heading button,.with-typing .dialogue-tools button {min-height:38px}
+  .with-typing .dialogue-heading h3 {font-size:.87rem}
+  .with-typing .capture-signal {height:13%}
+  .inline-heading {row-gap:2px}
+  #typing-state {font-size:.74rem}
+  #manual-samples {column-gap:14px}
+  #manual-samples button {min-height:36px}
+  #manual-samples span {display:none}
+  .typed-only .inline-note {min-height:auto}
+}
+
+/* Presenter mode with two windows tiled on a laptop. */
+@media (min-width:560px) and (max-width:767px) {
+  .capture-patient {flex-direction:row;align-items:center;justify-content:space-between;padding-block:7px}
+  .capture-preference {max-width:50%;font-size:.8rem}
+  .capture-patient h1 {font-size:1.4rem}
+  .with-typing.capture-workspace {height:clamp(425px,calc(100svh - 260px),605px)}
+  .with-typing .inline-note {min-height:160px}
+  .with-typing .capture-signal {transition:none}
+}

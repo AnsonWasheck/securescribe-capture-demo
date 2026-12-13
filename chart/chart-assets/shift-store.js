@@ -126,7 +126,11 @@
     for (const [name, value] of Object.entries(params)) {
       if (name !== "patient" && value != null && value !== "") query.set(name, value);
     }
-    return `documentation.html?${query}`;
+    // Earlier V2 manual drafts and corrections keep their original editor.
+    // All fresh notes open the shared waveform and typing workspace.
+    const oldTask = params.followUp && read(id).followUpDrafts[params.followUp];
+    const legacy = params.correct || params.resume || oldTask;
+    return (legacy ? "documentation.html?" : "capture.html?") + query;
   }
 
   function resumableDraft(id) {
@@ -245,6 +249,7 @@
   function resetDemo() {
     if (!storeRecords(freshRecords())) return false;
     memoryFallback = null;
+    globalThis.Chartside?.publish("reset");
     return true;
   }
 

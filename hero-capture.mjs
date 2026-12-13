@@ -5,14 +5,14 @@ const source = name => new URL(name, import.meta.url);
 export async function buildHeroCapture(outDir) {
   const assets = join(outDir,'hero-assets');
   await mkdir(assets,{recursive:true});
-  const styles = await Promise.all(['hero-capture.css','baseline-checklist.css','dialogue.css','intake-capture.css','silent-wave.css','chart-actions.css'].map(name=>readFile(source(name),'utf8')));
+  const styles = await Promise.all(['hero-capture.css','baseline-checklist.css','dialogue.css','intake-capture.css','silent-wave.css','chart-actions.css','inline-note.css','personal-baseline.css'].map(name=>readFile(source(name),'utf8')));
   const [actions, gate, gateStyles] = await Promise.all(
     ['chart-actions.html','recording-consent.html','recording-consent.css'].map(name => readFile(source(name),'utf8'))
   );
   await Promise.all([
     writeFile(join(assets,'screen.css'),styles.join('\n')),
     copyFile(source('recording-consent.js'),join(outDir,'recording-consent.js')),
-    ...['chart-capture.js','chart-actions.js','encounter.js','baseline-capture.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js','remotion-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
+    ...['chart-capture.js','chart-actions.js','encounter.js','baseline-capture.js','personal-baseline.js','baseline-content.js','baseline-checklist.js','intake-capture.js','silent-wave.js','remotion-wave.js'].map(name=>copyFile(source(name),join(assets,name)))
   ]);
   await writeFile(join(outDir,'capture.html'),`<!doctype html>
 <html lang="en"><head>
@@ -30,6 +30,7 @@ ${actions}
 <script defer src="./chart-assets/recognition.js"></script>
 <script defer src="./chart-assets/engine.js"></script>
 <script defer src="./chart-assets/shift-store.js"></script>
+<script defer src="./chart-assets/chartside-bridge.js"></script>
 <script defer src="./chart-assets/intake.js"></script>
 <script defer src="./chart-assets/patient-context.js"></script>
 <script type="module" src="./recording-consent.js"></script>
